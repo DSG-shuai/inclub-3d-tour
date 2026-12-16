@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>iN CLUB · 2026 圣诞限定 3D 沉浸漫游</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body, #viewport {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #06080e; color: #f8fafc;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    #viewport { position: fixed; inset: 0; }
+    #loading {
+      position: fixed; inset: 0; z-index: 60;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: radial-gradient(circle at center, #141926 0%, #05070c 75%);
+      transition: opacity .35s ease;
+    }
+    #loading.hide { opacity: 0; pointer-events: none; }
+    .ld-logo {
+      font-size: 28px; font-weight: 900; letter-spacing: 3px;
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+      -webkit-background-clip: text; color: transparent;
+    }
+    .ld-sub { font-size: 13px; color: #94a3b8; }
+
+    .hud-top {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    }
+    .brand-pill, .hud-actions { pointer-events: auto; display: flex; align-items: center; gap: 7px; }
+    .brand-pill {
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(10, 13, 20, 0.78); backdrop-filter: blur(10px);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      font-size: 13px; font-weight: 700; color: #fef3c7;
+    }
+    .brand-pill span { color: #f59e0b; margin-right: 6px; font-weight: 900; }
+    .pill-btn {
+      cursor: pointer; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(12, 15, 24, 0.78); backdrop-filter: blur(10px);
+      color: #f8fafc; font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: 999px; transition: .15s;
+    }
+    .pill-btn.active { background: rgba(217, 119, 6, 0.85); border-color: #fbbf24; color: #fff; }
+
+    #guide-toast {
+      position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 18;
+      padding: 7px 14px; border-radius: 999px; white-space: nowrap;
+      background: rgba(10, 13, 20, 0.76); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.14);
+      font-size: 12px; color: #e2e8f0; pointer-events: none;
+      transition: opacity .5s ease;
+    }
+    #guide-toast.fade { opacity: 0; }
+
+    .hud-bottom {
+      position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 20;
+      display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none;
+    }
+    #warp-bar {
+      pointer-events: auto; max-width: calc(100vw - 20px);
+      display: flex; gap: 7px; overflow-x: auto; padding: 2px 10px;
+      scrollbar-width: none;
+    }
+    #warp-bar::-webkit-scrollbar { display: none; }
+    .warp-btn {
+      flex-shrink: 0; cursor: pointer;
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(12, 16, 25, 0.78); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #e2e8f0; font-size: 12px; font-weight: 600;
+    }
+    .warp-btn.active {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      border-color: #fbbf24; color: #fff;
+    }
+
+    #walk-pad {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: 56px 96px 56px;
+      grid-template-rows: 46px 46px;
+      gap: 7px; align-items: center; justify-items: center;
+      padding: 8px 10px; border-radius: 20px;
+      background: rgba(10, 13, 20, 0.68); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .walk-btn {
+      width: 100%; height: 100%; cursor: pointer;
+      border-radius: 13px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.09); color: #f8fafc;
+      font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none;
+    }
+    .walk-btn:active, .walk-btn.pressed {
+      background: rgba(245, 158, 11, 0.85); border-color: #fde047; color: #fff;
+    }
+    #btn-fwd  { grid-column: 2; grid-row: 1; background: rgba(245, 158, 11, 0.28); border-color: rgba(251, 191, 36, 0.5); }
+    #btn-left { grid-column: 1; grid-row: 1 / span 2; }
+    #btn-right{ grid-column: 3; grid-row: 1 / span 2; }
+    #btn-bwd  { grid-column: 2; grid-row: 2; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="loading">
+    <div class="ld-logo">iN CLUB</div>
+    <div class="ld-sub">正在进入实景 3D 沉浸漫游大厅...</div>
+  </div>
+  <div id="viewport"></div>
+
+  <div class="hud-top">
+    <div class="brand-pill"><span>iN CLUB</span><em id="zone-pill" style="font-style:normal">大厅中轴</em></div>
+    <div class="hud-actions">
+      <button id="btn-tags" class="pill-btn">🏷️ 桌号</button>
+      <button id="btn-mood" class="pill-btn">✨ 黄金开场</button>
+    </div>
+  </div>
+
+  <div id="guide-toast">👆 按住屏幕拖动360°环视 · 点按「前进/后退」或轻点地面漫游</div>
+
+  <div class="hud-bottom">
+    <div id="warp-bar">
+      <button class="warp-btn" data-warp="door">大门门头</button>
+      <button class="warp-btn" data-warp="corridor">满天星通道</button>
+      <button class="warp-btn" data-warp="abar">A BAR</button>
+      <button class="warp-btn active" data-warp="entrance">大厅中轴</button>
+      <button class="warp-btn" data-warp="dance">弹簧舞池</button>
+      <button class="warp-btn" data-warp="booth302">302卡座</button>
+      <button class="warp-btn" data-warp="boss">BOSS尊享</button>
+      <button class="warp-btn" data-warp="catwalk">马道视角</button>
+      <button class="warp-btn" data-warp="stage">DJ舞台</button>
+    </div>
+    <div id="walk-pad">
+      <button id="btn-left"  class="walk-btn">◀</button>
+      <button id="btn-fwd"   class="walk-btn">▲ 前进</button>
+      <button id="btn-right" class="walk-btn">▶</button>
+      <button id="btn-bwd"   class="walk-btn">▼ 后退</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/DRACOLoader.js';
+    import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/RGBELoader.js';
+    import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/OutputPass.js';
+
+    const container = document.getElementById('viewport');
+    const zonePill = document.getElementById('zone-pill');
+    const loadingEl = document.getElementById('loading');
+    const guideToast = document.getElementById('guide-toast');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06080e);
+
+    function getMobileFov() {
+      if (window.innerHeight > window.innerWidth) {
+        const aspect = Math.max(0.45, window.innerWidth / window.innerHeight);
+        return Math.min(96, Math.max(82, Math.round(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(30)) / aspect)))));
+      }
+      return 68;
+    }
+    const camera = new THREE.PerspectiveCamera(getMobileFov(), window.innerWidth / window.innerHeight, 0.1, 180);
+    camera.rotation.order = 'YXZ';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5))), 0.22, 0.30, 0.86);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x131722);
+    [
+      { w: 18, h: 8,  pos: [0, 8, -12],  rot: [Math.PI/4, 0, 0],  col: 0x9ec5ff },
+      { w: 16, h: 16, pos: [0, 12, 0],   rot: [Math.PI/2, 0, 0],  col: 0x45536b },
+      { w: 14, h: 4,  pos: [-12, 4, 2],  rot: [0, Math.PI/2, 0],  col: 0xffb86c },
+      { w: 14, h: 4,  pos: [12, 4, 2],   rot: [0, -Math.PI/2, 0], col: 0x38bdf8 },
+      { w: 16, h: 3,  pos: [0, 4, 12],   rot: [0, Math.PI, 0],    col: 0xf43f5e }
+    ].forEach(ep => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(ep.w, ep.h), new THREE.MeshBasicMaterial({ color: ep.col, side: THREE.DoubleSide }));
+      m.position.set(...ep.pos); m.rotation.set(...ep.rot); envScene.add(m);
+    });
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    scene.environmentIntensity = 0.35;
+    new RGBELoader().load('./assets/inclub_env.hdr', (hdr) => {
+      const envTex = pmrem.fromEquirectangular(hdr).texture;
+      scene.environment = envTex;
+      scene.environmentIntensity = 0.38;
+      hdr.dispose();
+    }, undefined, (err) => console.warn('HDRI load failed:', err));
+
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e222e, 0.36);
+    scene.add(hemiLight);
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 0.32);
+    keyLight.position.set(14, 24, 16);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.left = -24; keyLight.shadow.camera.right = 24;
+    keyLight.shadow.camera.top = 24; keyLight.shadow.camera.bottom = -24;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xc2d8ff, 0.20);
+    fillLight.position.set(-14, 14, -14);
+    scene.add(fillLight);
+
+    const barWarmLight = new THREE.PointLight(0xffb454, 4.8, 9, 1.5);
+    scene.add(barWarmLight);
+    const stageBounceLight = new THREE.PointLight(0xf59e0b, 6.5, 18, 1.4);
+    stageBounceLight.position.set(0, 4.5, -8.5);
+    scene.add(stageBounceLight);
+
+    const spotA = new THREE.PointLight(0xf59e0b, 7, 18, 1.4); spotA.position.set(-2.5, 4.2, -3.5); scene.add(spotA);
+    const spotB = new THREE.PointLight(0xfde047, 7, 18, 1.4); spotB.position.set( 2.5, 4.2, -1.0); scene.add(spotB);
+    const hallWashL = new THREE.PointLight(0xf59e0b, 5, 16, 1.4); hallWashL.position.set(-6.0, 3.8, 1.5); scene.add(hallWashL);
+    const hallWashR = new THREE.PointLight(0xfde047, 5, 16, 1.4); hallWashR.position.set( 6.0, 3.8, 1.5); scene.add(hallWashR);
+    const bossWash  = new THREE.PointLight(0xf59e0b, 5, 18, 1.4); bossWash.position.set(0, 4.2, 6.8); scene.add(bossWash);
+
+    // ==================== PROCEDURAL PBR TEXTURES ====================
+    function makeCanvasTex(w, h, drawFn, repX = 1, repY = 1, isColor = true) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      drawFn(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(repX, repY);
+      if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      return t;
+    }
+
+    const floorDiffuse = makeCanvasTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#242831'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4500; i++) {
+        const g = 28 + Math.floor(Math.random() * 24);
+        ctx.fillStyle = `rgba(${g},${g+2},${g+6},0.24)`;
+        ctx.fillRect(Math.random()*w, Math.random()*h, 2+Math.random()*6, 2+Math.random()*6);
+      }
+      ctx.strokeStyle = 'rgba(10,12,16,0.58)'; ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, w-2, h-2);
+      ctx.beginPath(); ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke();
+    }, 10, 12, true);
+
+    const floorBump = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2000; i++) {
+        const v = 110 + Math.floor(Math.random() * 36);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(Math.random()*w, Math.random()*h, 3, 3);
+      }
+      ctx.strokeStyle = '#303030'; ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, w-2, h-2);
+    }, 10, 12, false);
+
+    const wallDiffuse = makeCanvasTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#1d2129'; ctx.fillRect(0, 0, w, h);
+      const slats = 16, sw = w / slats;
+      for (let i = 0; i < slats; i++) {
+        const grd = ctx.createLinearGradient(i*sw, 0, (i+1)*sw, 0);
+        grd.addColorStop(0, '#13161c'); grd.addColorStop(0.16, '#292e38');
+        grd.addColorStop(0.84, '#22262f'); grd.addColorStop(1, '#111419');
+        ctx.fillStyle = grd; ctx.fillRect(i*sw, 0, sw, h);
+      }
+      ctx.fillStyle = 'rgba(8,10,14,0.72)'; ctx.fillRect(0, h*0.5 - 2, w, 4);
+    }, 8, 3, true);
+
+    const wallBump = makeCanvasTex(256, 256, (ctx, w, h) => {
+      const slats = 16, sw = w / slats;
+      for (let i = 0; i < slats; i++) {
+        ctx.fillStyle = '#d0d0d0'; ctx.fillRect(i*sw + 2, 0, sw - 4, h);
+        ctx.fillStyle = '#303030'; ctx.fillRect(i*sw, 0, 2, h); ctx.fillRect((i+1)*sw - 2, 0, 2, h);
+      }
+    }, 8, 3, false);
+
+    const darkLeatherTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#23262e'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1600; i++) {
+        const v = 30 + Math.floor(Math.random() * 14);
+        ctx.fillStyle = `rgba(${v},${v+1},${v+4},0.26)`;
+        ctx.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+      }
+      ctx.strokeStyle = 'rgba(10,11,14,0.75)'; ctx.lineWidth = 3;
+      for (let y = 32; y < h; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(90,98,116,0.22)'; ctx.lineWidth = 1;
+      for (let y = 34; y < h; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    }, 2, 2, true);
+
+    const bossLeatherTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#d8cbb8'; ctx.fillRect(0, 0, w, h);
+      const ribs = 4, rh = h / ribs;
+      for (let i = 0; i < ribs; i++) {
+        const g = ctx.createLinearGradient(0, i*rh, 0, (i+1)*rh);
+        g.addColorStop(0, '#aa9884'); g.addColorStop(0.22, '#ebe0cf');
+        g.addColorStop(0.65, '#dfd2c0'); g.addColorStop(1, '#9a8975');
+        ctx.fillStyle = g; ctx.fillRect(0, i*rh, w, rh);
+      }
+    }, 2, 1, true);
+
+    const springFloorTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#1b1f29'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 2;
+      for (let x = 0; x <= w; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y <= h; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(148,163,184,0.35)'; ctx.strokeRect(4, 4, w-8, h-8);
+    }, 2, 1, true);
+
+    const catwalkTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#2d3340'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#3f4758';
+      for (let y = 8; y < h; y += 16) for (let x = 8; x < w; x += 24) ctx.fillRect(x, y, 10, 3);
+      ctx.fillStyle = '#b48a46'; ctx.fillRect(0, 0, 10, h); ctx.fillRect(w-10, 0, 10, h);
+    }, 1, 8, true);
+
+    const inLogoTex = makeCanvasTex(256, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#0d1016'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#22c55e'; ctx.shadowColor = '#22c55e'; ctx.shadowBlur = 16;
+      ctx.font = '900 72px "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('iN', w/2, h/2 + 4);
+    }, 1, 1, true);
+
+    const shieldNeonTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#080b10'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 11;
+      ctx.shadowColor = '#22c55e'; ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.moveTo(w*0.5, h*0.14);
+      ctx.bezierCurveTo(w*0.78, h*0.14, w*0.84, h*0.24, w*0.82, h*0.44);
+      ctx.bezierCurveTo(w*0.80, h*0.68, w*0.62, h*0.82, w*0.5, h*0.90);
+      ctx.bezierCurveTo(w*0.38, h*0.82, w*0.20, h*0.68, w*0.18, h*0.44);
+      ctx.bezierCurveTo(w*0.16, h*0.24, w*0.22, h*0.14, w*0.5, h*0.14);
+      ctx.closePath();
+      ctx.stroke();
+      // Top small crown notch line
+      ctx.beginPath(); ctx.moveTo(w*0.35, h*0.24); ctx.lineTo(w*0.65, h*0.24); ctx.stroke();
+    }, 1, 1, true);
+
+    const abarSignTex = makeCanvasTex(512, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#141210'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#d4a14c'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, w-16, h-16);
+      ctx.fillStyle = '#f8d58c'; ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 16;
+      ctx.font = 'bold 64px "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('A BAR', w/2, h/2 + 4);
+    }, 1, 1, true);
+
+    const cyberLedTex = makeCanvasTex(1024, 512, (ctx, w, h) => {
+      const bg = ctx.createRadialGradient(w/2, h*0.52, 20, w/2, h*0.52, w*0.58);
+      bg.addColorStop(0, '#1e3a8a'); bg.addColorStop(0.45, '#0f172a'); bg.addColorStop(1, '#05070d');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(56,189,248,0.22)'; ctx.lineWidth = 2;
+      for (let x = 64; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      ctx.save(); ctx.translate(w/2, h/2);
+      for (let r = 0; r < 3; r++) {
+        ctx.strokeStyle = r === 1 ? '#38bdf8' : '#f59e0b';
+        ctx.lineWidth = r === 0 ? 10 : 6; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 24;
+        ctx.beginPath(); ctx.ellipse(0, 0, 170 + r*36, 110 + r*16, (r - 1) * 0.35, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = '#f8fafc'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 26;
+      ctx.font = '900 92px "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('iN CLUB', 0, 4); ctx.restore();
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+    }, 1, 1, true);
+
+    const goboPoolTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const cx = w/2, cy = h/2;
+      const grd = ctx.createRadialGradient(cx, cy, 4, cx, cy, w*0.46);
+      grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+      grd.addColorStop(0.42, 'rgba(255,255,255,0.55)');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 6;
+      for (let a = 0; a < Math.PI*2; a += Math.PI/3) {
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a)*46, cy + Math.sin(a)*46, 22, 0, Math.PI*2);
+        ctx.stroke();
+      }
+    }, 1, 1, true);
+
+    const starryWallTex = makeCanvasTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#151822'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 650; i++) {
+        const x = Math.random() * w, y = Math.random() * h;
+        const r = 1.0 + Math.random() * 2.1;
+        const b = 150 + Math.floor(Math.random() * 105);
+        ctx.fillStyle = `rgba(${b - 15},${b},${255},${0.45 + Math.random() * 0.55})`;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }, 3, 2, true);
+
+    const barDotsTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#14131c'; ctx.fillRect(0, 0, w, h);
+      const cols = 16, rows = 12;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = (c + 0.5) * (w / cols), cy = (r + 0.5) * (h / rows);
+          ctx.fillStyle = (r + c) % 3 === 0 ? '#e879f9' : '#a855f7';
+          ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }, 4, 1, true);
+
+    const blackMarbleTex = makeCanvasTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#11141c'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(215,225,245,0.22)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 24; i++) {
+        ctx.beginPath();
+        let px = Math.random() * w, py = Math.random() * h;
+        ctx.moveTo(px, py);
+        for (let s = 0; s < 5; s++) { px += (Math.random() - 0.5) * 140; py += (Math.random() - 0.5) * 140; ctx.lineTo(px, py); }
+        ctx.stroke();
+      }
+    }, 4, 4, true);
+
+    const welcomeMatTex = makeCanvasTex(512, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#16181f'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#c29b57'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.fillStyle = '#f5d08a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 46px "Microsoft YaHei", sans-serif';
+      ctx.fillText('iN · 及时行乐', w / 2, h * 0.42);
+      ctx.font = '600 22px "Segoe UI", sans-serif';
+      ctx.fillText('JUST IN TIME', w / 2, h * 0.72);
+    }, 1, 1, true);
+
+    const securityGateTex = makeCanvasTex(512, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#1f2430'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 34px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('安检  探测门', 26, h / 2);
+      ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'right';
+      ctx.fillText('0000', w - 28, h / 2);
+    }, 1, 1, true);
+
+    const goldGridTex = makeCanvasTex(256, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, w, h);
+      const cols = 2, rows = 14, pad = 6;
+      const cw = w / cols, ch = h / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const g = ctx.createRadialGradient(c * cw + cw / 2, r * ch + ch / 2, 4, c * cw + cw / 2, r * ch + ch / 2, cw * 0.65);
+          g.addColorStop(0, '#fef3c7');
+          g.addColorStop(0.75, '#f59e0b');
+          g.addColorStop(1, '#78350f');
+          ctx.fillStyle = g;
+          ctx.fillRect(c * cw + pad, r * ch + pad, cw - pad * 2, ch - pad * 2);
+        }
+      }
+    }, 1, 1, true);
+
+    const cobbleTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#242933'; ctx.fillRect(0, 0, w, h);
+      const cols = 4, rows = 8, cw = w / cols, ch = h / rows;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          ctx.fillStyle = ((r + c) % 2 === 0) ? '#3c424f' : '#323744';
+          ctx.fillRect(c * cw + off + 2, r * ch + 2, cw - 4, ch - 4);
+        }
+      }
+    }, 8, 12, true);
+
+    const facadeSignTex = makeCanvasTex(1024, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#090b10'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 148px "Arial Black", "Segoe UI", sans-serif';
+      ctx.fillText('iN CLUB', w / 2, h / 2 + 6);
+    }, 1, 1, true);
+
+    const safetyPosterTex = makeCanvasTex(256, 320, (ctx, w, h) => {
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(14, 14, w - 28, h - 28);
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(28, 30, w - 56, 145);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+      ctx.font = 'bold 28px "Microsoft YaHei", sans-serif';
+      ctx.fillText('通道出口', w / 2, 220);
+      ctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
+      ctx.fillText('确保畅通无阻', w / 2, 262);
+    }, 1, 1, true);
+
+    const texLoader = new THREE.TextureLoader();
+    const inclubLedTex = texLoader.load('./textures/led_inclub.png'); inclubLedTex.colorSpace = THREE.SRGBColorSpace;
+    const redLedTex = texLoader.load('./textures/led_red.jpg'); redLedTex.colorSpace = THREE.SRGBColorSpace;
+    const blueLedTex = texLoader.load('./textures/led_blue.jpg'); blueLedTex.colorSpace = THREE.SRGBColorSpace;
+    const heibaigenTex = texLoader.load('./textures/marble_heibaigen.jpg'); heibaigenTex.colorSpace = THREE.SRGBColorSpace;
+    heibaigenTex.wrapS = heibaigenTex.wrapT = THREE.RepeatWrapping; heibaigenTex.repeat.set(4, 4);
+    const glassBrickTex = texLoader.load('./textures/glass_brick_amber.jpg'); glassBrickTex.colorSpace = THREE.SRGBColorSpace;
+    const facadePanelTex = texLoader.load('./textures/facade_panel.jpg'); facadePanelTex.colorSpace = THREE.SRGBColorSpace;
+    facadePanelTex.wrapS = facadePanelTex.wrapT = THREE.RepeatWrapping; facadePanelTex.repeat.set(2, 2);
+    const cobbleTexBaked = texLoader.load('./textures/cobble_street.jpg'); cobbleTexBaked.colorSpace = THREE.SRGBColorSpace;
+    cobbleTexBaked.wrapS = cobbleTexBaked.wrapT = THREE.RepeatWrapping; cobbleTexBaked.repeat.set(5, 8);
+    const floorLmTex = texLoader.load('./assets/bake_floor_lm_soft.jpg'); floorLmTex.colorSpace = THREE.SRGBColorSpace; floorLmTex.channel = 1;
+    function pbrTex(file, metres, isColor) {
+      const t = texLoader.load('./textures/' + file);
+      if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres);
+      t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      return t;
+    }
+    const pbrFloorAlb = pbrTex('pbr_floor_albedo.jpg', 2.4, true);
+    const pbrFloorNrm = pbrTex('pbr_floor_normal.jpg', 2.4, false);
+    const pbrFloorRgh = pbrTex('pbr_floor_rough.jpg', 2.4, false);
+    const pbrLeatherAlb = pbrTex('pbr_leather_dark_albedo.jpg', 0.64, true);
+    const pbrLeatherNrm = pbrTex('pbr_leather_dark_normal.jpg', 0.64, false);
+    const pbrLeatherRgh = pbrTex('pbr_leather_dark_rough.jpg', 0.64, false);
+    const pbrCreamAlb = pbrTex('pbr_leather_cream_albedo.jpg', 0.64, true);
+    const pbrCreamRgh = pbrTex('pbr_leather_cream_rough.jpg', 0.64, false);
+    const floorAoTex = texLoader.load('./assets/bake_floor_ao.jpg'); floorAoTex.channel = 1;
+
+    // ==================== PBR MATERIALS ====================
+    const MAT = {
+      wallIn:     new THREE.MeshStandardMaterial({ map: wallDiffuse, bumpMap: wallBump, bumpScale: 0.04, roughness: 0.82, metalness: 0.08, side: THREE.FrontSide }),
+      ceiling:    new THREE.MeshStandardMaterial({ color: 0x151821, roughness: 0.88, metalness: 0.25, side: THREE.FrontSide }),
+      floor:      new THREE.MeshStandardMaterial({ map: pbrFloorAlb, normalMap: pbrFloorNrm, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: pbrFloorRgh, roughness: 1.0, metalness: 0.0, lightMap: floorLmTex, lightMapIntensity: 0.55, aoMap: floorAoTex, aoMapIntensity: 0.9 }),
+      stageDeck:  new THREE.MeshStandardMaterial({ color: 0x1d212b, roughness: 0.38, metalness: 0.28, lightMap: floorLmTex, lightMapIntensity: 1.40, aoMap: floorAoTex, aoMapIntensity: 0.85 }),
+      walkway:    new THREE.MeshStandardMaterial({ map: pbrFloorAlb, color: 0xd6dbe4, normalMap: pbrFloorNrm, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: pbrFloorRgh, roughness: 1.1, metalness: 0.0, lightMap: floorLmTex, lightMapIntensity: 0.55, aoMap: floorAoTex, aoMapIntensity: 0.9 }),
+      spring:     new THREE.MeshStandardMaterial({ map: springFloorTex, roughness: 0.26, metalness: 0.38, lightMap: floorLmTex, lightMapIntensity: 1.40, aoMap: floorAoTex, aoMapIntensity: 0.85 }),
+      catwalk:    new THREE.MeshStandardMaterial({ map: catwalkTex, roughness: 0.38, metalness: 0.58 }),
+      darkSofa:   new THREE.MeshStandardMaterial({ map: pbrLeatherAlb, normalMap: pbrLeatherNrm, roughnessMap: pbrLeatherRgh, roughness: 1.0, metalness: 0.0 }),
+      bossSofa:   new THREE.MeshStandardMaterial({ map: pbrCreamAlb, normalMap: pbrLeatherNrm, roughnessMap: pbrCreamRgh, roughness: 1.0, metalness: 0.0 }),
+      boothStrip: new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.95, roughness: 0.3 }),
+      tableTop:     new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.14, metalness: 0.0, envMapIntensity: 1.0 }),
+      tableTrim:    new THREE.MeshStandardMaterial({ color: 0xc29b57, roughness: 0.30, metalness: 0.84 }),
+      tableBody:    new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.30, metalness: 0.84 }),
+      tableCavity:  new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.72, metalness: 0.25 }),
+      coveLed:      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, emissive: 0xcbd5e1, emissiveIntensity: 0.90, roughness: 0.25 }),
+      acrylicBack:  new THREE.MeshPhysicalMaterial({ color: 0x1a1e28, roughness: 0.08, metalness: 0.16, clearcoat: 1.0, clearcoatRoughness: 0.06, transparent: true, opacity: 0.86, reflectivity: 0.96 }),
+      highTableTop: new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.22, metalness: 0.0 }),
+      djDeckLed:    new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 1.35, roughness: 0.2 }),
+      glassCab:   new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, roughness: 0.08, metalness: 0.05, transparent: true, opacity: 0.26, reflectivity: 0.92, envMapIntensity: 1.4 }),
+      glassRail:  new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, roughness: 0.06, metalness: 0.10, transparent: true, opacity: 0.34, reflectivity: 0.95, envMapIntensity: 1.4 }),
+      cabGlow:    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0xbae6fd, emissiveIntensity: 1.10, roughness: 0.2 }),
+      neonArch:   new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 1.55, roughness: 0.15 }),
+      shieldNeon: new THREE.MeshStandardMaterial({ map: shieldNeonTex, emissiveMap: shieldNeonTex, emissive: 0xffffff, emissiveIntensity: 1.35, roughness: 0.25 }),
+      glassCup:   new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, roughness: 0.06, metalness: 0.08, transparent: true, opacity: 0.55 }),
+      steel:      new THREE.MeshStandardMaterial({ color: 0xb8c2d0, roughness: 0.26, metalness: 0.90 }),
+      darkMetal:  new THREE.MeshStandardMaterial({ color: 0x1c202a, roughness: 0.36, metalness: 0.78 }),
+      truss:      new THREE.MeshStandardMaterial({ color: 0x6b7585, roughness: 0.34, metalness: 0.85 }),
+      fixture:    new THREE.MeshStandardMaterial({ color: 0x151820, roughness: 0.42, metalness: 0.65 }),
+      lens:       new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.1, metalness: 0.2, emissive: 0xf59e0b, emissiveIntensity: 1.4 }),
+      screen:     new THREE.MeshStandardMaterial({ map: inclubLedTex, emissiveMap: inclubLedTex, emissive: 0xffffff, emissiveIntensity: 0.95, roughness: 0.22, metalness: 0.05 }),
+      inSign:     new THREE.MeshStandardMaterial({ map: inLogoTex, emissiveMap: inLogoTex, emissive: 0xffffff, emissiveIntensity: 1.15, roughness: 0.25 }),
+      abarSign:   new THREE.MeshStandardMaterial({ map: abarSignTex, emissiveMap: abarSignTex, emissive: 0xffffff, emissiveIntensity: 0.95, roughness: 0.3 }),
+      barMarble:  new THREE.MeshStandardMaterial({ color: 0x1e2028, roughness: 0.18, metalness: 0.22 }),
+      barGlow:    new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xf59e0b, emissiveIntensity: 0.85, roughness: 0.4 }),
+      bottle:     new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.78 }),
+      tableLamp:  new THREE.MeshStandardMaterial({ color: 0xa7f3d0, emissive: 0x22c55e, emissiveIntensity: 1.45, roughness: 0.25 }),
+      vjlj:       new THREE.MeshStandardMaterial({ color: 0x1c1f29, roughness: 0.38, metalness: 0.45 }),
+      vjScreen:   new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85, roughness: 0.2 }),
+      wcDoor:       new THREE.MeshStandardMaterial({ color: 0x2b303c, roughness: 0.55, metalness: 0.3 }),
+      starryWall:   new THREE.MeshStandardMaterial({ map: starryWallTex, emissiveMap: starryWallTex, emissive: 0xdbeafe, emissiveIntensity: 0.72, roughness: 0.52, metalness: 0.15 }),
+      barFrontDots: new THREE.MeshStandardMaterial({ map: barDotsTex, emissiveMap: barDotsTex, emissive: 0xd946ef, emissiveIntensity: 0.88, roughness: 0.30, metalness: 0.45, side: THREE.DoubleSide }),
+      corridorFloor:new THREE.MeshStandardMaterial({ map: heibaigenTex, normalMap: pbrFloorNrm, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.16, metalness: 0.0, envMapIntensity: 1.0, lightMap: floorLmTex, lightMapIntensity: 0.55, aoMap: floorAoTex, aoMapIntensity: 0.9 }),
+      mirrorCeil:   new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.06, metalness: 0.88, side: THREE.FrontSide }),
+      goldGrid:     new THREE.MeshStandardMaterial({ map: glassBrickTex, emissiveMap: glassBrickTex, emissive: 0xfbbf24, emissiveIntensity: 1.25, roughness: 0.14, metalness: 0.20 }),
+      mascotGold:   new THREE.MeshStandardMaterial({ color: 0xdcb55c, roughness: 0.22, metalness: 0.94, envMapIntensity: 1.5 }),
+      facadePanel:  new THREE.MeshStandardMaterial({ map: facadePanelTex, roughness: 0.34, metalness: 0.55 }),
+      cobbleStreet: new THREE.MeshStandardMaterial({ map: cobbleTexBaked, roughness: 0.72, metalness: 0.05, lightMap: floorLmTex, lightMapIntensity: 1.00, aoMap: floorAoTex, aoMapIntensity: 0.85 }),
+      canopyGlass:  new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, roughness: 0.06, metalness: 0.10, transparent: true, opacity: 0.34, reflectivity: 0.92 }),
+      canopySilver: new THREE.MeshStandardMaterial({ color: 0xb8c0cc, roughness: 0.28, metalness: 0.85, envMapIntensity: 1.35 }),
+      signWhiteGlow:new THREE.MeshStandardMaterial({ map: facadeSignTex, emissiveMap: facadeSignTex, emissive: 0xffffff, emissiveIntensity: 1.35, roughness: 0.22 }),
+      blackTitanium:new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.07, metalness: 0.96, envMapIntensity: 1.6 }),
+      mirrorChrome: new THREE.MeshStandardMaterial({ color: 0xe8edf5, roughness: 0.06, metalness: 0.98, envMapIntensity: 1.8 }),
+      velvetRope:   new THREE.MeshStandardMaterial({ color: 0x14161d, roughness: 0.92, metalness: 0.02 }),
+      noticeWhite:  new THREE.MeshStandardMaterial({ color: 0xdbe0e8, roughness: 0.55, metalness: 0.04 }),
+      shrineWood:   new THREE.MeshStandardMaterial({ color: 0x3b1d12, roughness: 0.55, metalness: 0.12 }),
+      shrineGlow:   new THREE.MeshStandardMaterial({ color: 0xffedd5, emissive: 0xf97316, emissiveIntensity: 1.25, roughness: 0.3 }),
+      exitGreen:    new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 1.4, roughness: 0.2 }),
+      welcomeMat:   new THREE.MeshStandardMaterial({ map: welcomeMatTex, roughness: 0.88, metalness: 0.02 }),
+      securitySign: new THREE.MeshStandardMaterial({ map: securityGateTex, emissiveMap: securityGateTex, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 }),
+      safetyPoster: new THREE.MeshStandardMaterial({ map: safetyPosterTex, roughness: 0.45, metalness: 0.05 }),
+      fireBoxRed:   new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.42, metalness: 0.35 }),
+      human:        new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.55 })
+    };
+    const pureWhiteMat = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.82, metalness: 0.04 });
+
+    // Clean Exportable Root (NO volumetric shader cones inside rootModel!)
+    const rootModel = new THREE.Group();
+    rootModel.name = 'iN_CLUB_MainHall_PBR_V9';
+    scene.add(rootModel);
+
+    const gLabels = new THREE.Group();
+    gLabels.name = '11_Booth_Labels';
+    gLabels.visible = false;
+    scene.add(gLabels);
+
+    function regMesh(m, mat, parent, name = '') {
+      m.castShadow = true; m.receiveShadow = true;
+      if (name) m.name = name;
+      m.userData.origMat = mat;
+      parent.add(m);
+      return m;
+    }
+
+    const WORLD_UV_MATS = new Set([MAT.floor, MAT.walkway, MAT.darkSofa, MAT.bossSofa]);
+    function worldUvBox(geo, w, h, d, x, y, z) {
+      const uv = geo.attributes.uv;
+      const dims = [[d, h, z, y], [d, h, z, y], [w, d, x, z], [w, d, x, z], [w, h, x, y], [w, h, x, y]];
+      for (let f = 0; f < 6; f++) {
+        const [su, sv, ou, ov] = dims[f];
+        for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * su + ou, uv.getY(i) * sv + ov); }
+      }
+      uv.needsUpdate = true;
+    }
+    function addBox(parent, w, h, d, x, y, z, mat, name = '') {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      if (WORLD_UV_MATS.has(mat)) worldUvBox(geo, w, h, d, x, y, z);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      return regMesh(m, mat, parent, name);
+    }
+
+    function addCyl(parent, rTop, rBot, len, segs, x, y, z, rx, ry, rz, mat, name = '') {
+      const cgeo = new THREE.CylinderGeometry(rTop, rBot, len, segs);
+      if (WORLD_UV_MATS.has(mat)) {
+        const uv = cgeo.attributes.uv, circ = Math.PI * (rTop + rBot);
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * circ, uv.getY(i) * len);
+        uv.needsUpdate = true;
+      }
+      const m = new THREE.Mesh(cgeo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      return regMesh(m, mat, parent, name);
+    }
+
+    function addFixture(parent, x, y, z, rotX = 0, rotZ = 0) {
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z); grp.rotation.set(rotX, 0, rotZ);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.34, 10), MAT.fixture);
+      body.userData.origMat = MAT.fixture;
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 10), MAT.lens);
+      lens.position.y = -0.17; lens.userData.origMat = MAT.lens;
+      grp.add(body, lens);
+      parent.add(grp);
+      return grp;
+    }
+
+    function addLineArray(parent, x, y, z, yaw, name) {
+      const grp = new THREE.Group(); grp.name = name;
+      grp.position.set(x, y, z); grp.rotation.y = yaw;
+      addBox(grp, 0.65, 0.06, 0.45, 0, 0.85, 0, MAT.darkMetal); // Bumper frame
+      for (let i = 0; i < 6; i++) {
+        const box = addBox(grp, 0.62, 0.22, 0.38, 0, 0.65 - i * 0.25, i * i * 0.015, MAT.fixture);
+        box.rotation.x = 0.06 + i * 0.07; // J-curve array splay!
+        addBox(grp, 0.56, 0.18, 0.02, 0, 0.65 - i * 0.25, i * i * 0.015 + 0.19, MAT.steel);
+      }
+      parent.add(grp);
+    }
+
+    function addLabel(text, x, y, z, bg = '#0f172a', fg = '#f8fafc', scale = 0.85) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(10, 10, 236, 76, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = fg; ctx.font = 'bold 40px "Segoe UI", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 128, 50);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }));
+      sp.position.set(x, y, z); sp.scale.set(0.92 * scale, 0.34 * scale, 1); sp.renderOrder = 999;
+      gLabels.add(sp);
+    }
+
+    function buildTruss(parent, length, size, axis = 'z', name = 'Truss') {
+      const grp = new THREE.Group(); grp.name = name;
+      const half = size / 2, r = 0.028;
+      [[-half,-half],[half,-half],[-half,half],[half,half]].forEach(([a,b]) => {
+        if (axis === 'z') addBox(grp, r*2, r*2, length, a, b, 0, MAT.truss);
+        else              addBox(grp, length, r*2, r*2, 0, a, b, MAT.truss);
+      });
+      for (let p = -length/2; p <= length/2 + 0.01; p += 0.78) {
+        if (axis === 'z') {
+          addBox(grp, size, r*1.3, r*1.3, 0,  half, p, MAT.truss);
+          addBox(grp, size, r*1.3, r*1.3, 0, -half, p, MAT.truss);
+          addBox(grp, r*1.3, size, r*1.3,  half, 0, p, MAT.truss);
+          addBox(grp, r*1.3, size, r*1.3, -half, 0, p, MAT.truss);
+        } else {
+          addBox(grp, r*1.3, size, r*1.3, p, 0,  half, MAT.truss);
+          addBox(grp, r*1.3, size, r*1.3, p, 0, -half, MAT.truss);
+          addBox(grp, r*1.3, r*1.3, size, p,  half, 0, MAT.truss);
+          addBox(grp, r*1.3, r*1.3, size, p, -half, 0, MAT.truss);
+        }
+      }
+      parent.add(grp);
+      return grp;
+    }
+
+    // Load exact approved layout.json (22m x 28m)
+    const layout = await fetch('./layout.json?t=' + Date.now()).then(r => r.json());
+    const W = layout.hall.width || 22;
+    const D = layout.hall.depth || 28;
+    const H = layout.hall.height || 8.6;
+
+    // ==================== 01 地面与单面透视外墙/顶板 (leftWallX = -9.55, rearWallZ = 10.38) ====================
+    const leftWallX  = -9.55;
+    const rightWallX = W / 2;
+    const hallW      = rightWallX - leftWallX;
+    const hallMidX   = (leftWallX + rightWallX) / 2;
+    const rearWallZ  = 10.38;
+    const hallDepthZ = rearWallZ - (-D / 2);
+    const hallMidZ   = (-D / 2 + rearWallZ) / 2;
+
+    const gShell = new THREE.Group(); gShell.name = '01_Hall_Floor'; rootModel.add(gShell);
+    addBox(gShell, hallW, 0.2, hallDepthZ, hallMidX, -0.1, hallMidZ, MAT.floor, 'Floor_Main');
+
+    const gWalls = new THREE.Group(); gWalls.name = '01b_Acoustic_Walls_And_Ceiling'; rootModel.add(gWalls);
+    function addInwardPlane(w, h, x, y, z, rx, ry, mat, name) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      m.position.set(x, y, z); m.rotation.set(rx, ry, 0);
+      m.receiveShadow = true; m.name = name; m.userData.origMat = mat;
+      gWalls.add(m); return m;
+    }
+    addInwardPlane(rearWallZ - (-7.75), H, leftWallX, H/2, (-7.75 + rearWallZ) / 2, 0, Math.PI/2, MAT.wallIn, 'Wall_Left_Acoustic');
+    addInwardPlane(hallDepthZ, H, rightWallX, H/2, hallMidZ, 0, -Math.PI/2, MAT.wallIn, 'Wall_Right_Acoustic');
+    addInwardPlane(rightWallX - (-6.83), H, (-6.83 + rightWallX) / 2, H/2, -D/2, 0, 0, MAT.wallIn, 'Wall_Front_Acoustic');
+    addInwardPlane(hallW, H, hallMidX, H/2, rearWallZ, 0, Math.PI, MAT.wallIn, 'Wall_Rear_Acoustic');
+    addInwardPlane(hallW, hallDepthZ, hallMidX, H, hallMidZ, Math.PI/2, 0, MAT.ceiling, 'Ceiling_Acoustic');
+
+    // ==================== 02 主舞台、工业风铁艺框 DJ 台、舞台灯柱、主背景巨幕、后墙屏幕与 4 绿盾霓虹、线阵音响 ====================
+    const gStage = new THREE.Group(); gStage.name = '02_Stage_DJ_MainLED'; rootModel.add(gStage);
+    const stageItem = layout.items.find(i => i.type === 'stage') || { x:0.15, z:-9.1, w:8.4, d:3.4, h:0.95 };
+    const djItem    = layout.items.find(i => i.type === 'dj')    || { x:0, z:-8.8, w:3.2, d:1.0, yBase:0.95 };
+    const stageBackZ = stageItem.z - stageItem.d/2;
+
+    addBox(gStage, stageItem.w, stageItem.h, stageItem.d, stageItem.x, stageItem.h/2, stageItem.z, MAT.stageDeck, 'Stage_MainDeck');
+    addBox(gStage, stageItem.w + 0.06, 0.05, stageItem.d + 0.06, stageItem.x, stageItem.h + 0.01, stageItem.z, MAT.tableBody, 'Stage_EdgeTrim');
+    const djY = stageItem.h;
+    // Industrial Matte-Black Steel Frame DJ Console (FZ2A1756_0001 / FZ2A1760_0027)
+    const djW = 2.4, djD = 0.88, djH = 1.02;
+    const djGrp = new THREE.Group(); djGrp.name = 'DJ_Booth_Console';
+    djGrp.position.set(djItem.x, djY, djItem.z);
+    gStage.add(djGrp);
+    [[-djW/2+0.03,-djD/2+0.03],[djW/2-0.03,-djD/2+0.03],[-djW/2+0.03,djD/2-0.03],[djW/2-0.03,djD/2-0.03]].forEach(([dx,dz]) => {
+      addBox(djGrp, 0.06, 1.00, 0.06, dx, 0.50, dz, MAT.darkMetal);
+    });
+    // Lower & upper perimeter steel frame rails
+    [0.08, 0.96].forEach(ry => {
+      addBox(djGrp, djW, 0.045, 0.045, 0, ry,  djD/2 - 0.03, MAT.darkMetal);
+      addBox(djGrp, djW, 0.045, 0.045, 0, ry, -djD/2 + 0.03, MAT.darkMetal);
+      addBox(djGrp, 0.045, 0.045, djD, -djW/2 + 0.03, ry, 0, MAT.darkMetal);
+      addBox(djGrp, 0.045, 0.045, djD,  djW/2 - 0.03, ry, 0, MAT.darkMetal);
+    });
+    // Solid recessed dark acoustic front & side fascia panels + brushed gunmetal front accent trim
+    addBox(djGrp, djW - 0.12, 0.86, 0.04, 0, 0.52, djD/2 - 0.05, MAT.fixture, 'DJ_FrontFascia');
+    addBox(djGrp, djW - 0.12, 0.055, 0.025, 0, 0.72, djD/2 - 0.02, MAT.tableBody, 'DJ_FrontAccentBar');
+    addBox(djGrp, 0.04, 0.86, djD - 0.12, -djW/2 + 0.05, 0.52, 0, MAT.fixture);
+    addBox(djGrp, 0.04, 0.86, djD - 0.12,  djW/2 - 0.05, 0.52, 0, MAT.fixture);
+    // Thick dark tabletop console deck
+    addBox(djGrp, 2.46, 0.06, 0.94, 0, 1.00, 0, MAT.darkMetal, 'DJ_Table_Top');
+    // Central 4-channel DJM mixer + VU strips
+    addBox(djGrp, 0.42, 0.10, 0.44, 0, 1.08, 0, MAT.fixture, 'DJ_DJM_Mixer');
+    [-0.08, 0.08].forEach(vx => addBox(djGrp, 0.018, 0.015, 0.24, vx, 1.135, 0.02, MAT.djDeckLed));
+    // 4 Pioneer CDJ-3000 decks with metallic jog wheel, tilted screen, glowing cue pad
+    [-0.92, -0.50, 0.50, 0.92].forEach((ox, ci) => {
+      addBox(djGrp, 0.34, 0.10, 0.42, ox, 1.08, 0, MAT.fixture, `DJ_CDJ_${ci+1}`);
+      addCyl(djGrp, 0.095, 0.095, 0.025, 16, ox, 1.14, 0.05, 0, 0, 0, MAT.steel);
+      const disp = addBox(djGrp, 0.22, 0.02, 0.11, ox, 1.145, -0.11, MAT.vjScreen);
+      disp.rotation.x = 0.22;
+      addBox(djGrp, 0.10, 0.015, 0.03, ox - 0.09, 1.138, 0.14, MAT.djDeckLed);
+    });
+    // Left & right angled black wedge monitor speakers
+    [-1, 1].forEach(side => {
+      const mon = addBox(djGrp, 0.34, 0.30, 0.38, side * 1.34, 1.18, 0.04, MAT.fixture, `DJ_Monitor_${side<0?'L':'R'}`);
+      mon.rotation.z = -side * 0.35;
+    });
+    // Flanking heavy stage-floor angled fixture pods & subwoofers
+    [-1, 1].forEach(side => {
+      const px = djItem.x + side * 2.05;
+      const pz = djItem.z + 0.32;
+      const podGrp = new THREE.Group();
+      podGrp.name = `Stage_FixturePod_${side<0?'L':'R'}`;
+      podGrp.position.set(px, djY, pz);
+      gStage.add(podGrp);
+      const rigFrame = new THREE.Group();
+      rigFrame.rotation.x = 0.48;
+      podGrp.add(rigFrame);
+      addBox(rigFrame, 0.46, 0.05, 0.46, 0, 0.025, 0, MAT.darkMetal);
+      [-0.20, 0.20].forEach(rx => {
+        addBox(rigFrame, 0.045, 1.08, 0.045, rx, 0.56, 0, MAT.darkMetal);
+      });
+      addBox(rigFrame, 0.46, 0.045, 0.045, 0, 1.08, 0, MAT.darkMetal);
+      [0.38, 0.88].forEach((hy, hi) => {
+        addBox(rigFrame, 0.38, 0.40, 0.36, 0, hy, 0.04, MAT.fixture, `Stage_PodHead_${side<0?'L':'R'}_${hi+1}`);
+        addCyl(rigFrame, 0.12, 0.12, 0.03, 14, 0, hy, 0.225, Math.PI/2, 0, 0, MAT.lens);
+      });
+      addBox(gStage, 0.58, 0.52, 0.58, px + side * 0.58, djY + 0.26, pz - 0.15, MAT.fixture, `Stage_Subwoofer_${side<0?'L':'R'}`);
+    });
+    // Stage side access steps (rear-right corner ascending y=0 -> 0.84)
+    for (let si = 0; si < 3; si++) {
+      const sh = 0.28 * (si + 1);
+      addBox(gStage, 0.80, 0.28, 0.34, stageItem.x + stageItem.w/2 + 0.42, sh - 0.14, stageBackZ + 0.55 + si * 0.34, MAT.darkMetal, `Stage_Step_${si+1}`);
+    }
+
+    const ledZ = stageBackZ - 0.35;
+    addBox(gStage, stageItem.w + 1.2, 1.3, 0.25, stageItem.x, 0.65, ledZ, MAT.darkMetal, 'MainLED_Plinth');
+    addBox(gStage, stageItem.w + 1.2, 5.8, 0.16, stageItem.x, 1.3 + 2.9, ledZ, MAT.screen, 'LED_Main_Stage_Wall');
+    addBox(gStage, stageItem.w + 1.35, 0.12, 0.22, stageItem.x, 7.15, ledZ, MAT.darkMetal);
+    // Flush Extended Acoustic Wing Walls connecting Main LED Screen cleanly to A BAR opposite wall (x=-6.83) and Right Hall Wall (x=11.0)
+    const ledLeftEdge  = stageItem.x - (stageItem.w + 1.2) / 2; // -4.65
+    const ledRightEdge = stageItem.x + (stageItem.w + 1.2) / 2; // +4.95
+    addBox(gStage, ledLeftEdge - (-6.83), H, 0.18, (-6.83 + ledLeftEdge) / 2, H / 2, ledZ, MAT.wallIn, 'Stage_Wall_Wing_Left');
+    addBox(gStage, rightWallX - ledRightEdge, H, 0.18, (ledRightEdge + rightWallX) / 2, H / 2, ledZ, MAT.wallIn, 'Stage_Wall_Wing_Right');
+    const stageTopTruss = buildTruss(gStage, stageItem.w + 1.6, 0.45, 'x', 'Truss_Stage_Top');
+    stageTopTruss.position.set(stageItem.x, 7.55, ledZ + 0.5);
+    for (let x = -4.2; x <= 4.21; x += 1.05) addFixture(gStage, stageItem.x + x, 7.1, ledZ + 0.5, -0.35, 0);
+
+    // 4 Line Array Speaker Stacks (2 flanking stage + 2 on upper side walls)
+    addLineArray(gStage, stageItem.x - stageItem.w/2 - 0.55, 5.5, stageItem.z + 0.3,  0.15, 'LineArray_Stage_L');
+    addLineArray(gStage, stageItem.x + stageItem.w/2 + 0.55, 5.5, stageItem.z + 0.3, -0.15, 'LineArray_Stage_R');
+    addLineArray(gStage, leftWallX  + 0.55, 5.2, -3.8,  Math.PI/2 - 0.25, 'LineArray_Wall_L');
+    addLineArray(gStage, rightWallX - 0.55, 5.2, -3.8, -Math.PI/2 + 0.25, 'LineArray_Wall_R');
+
+    // Rear Wall Wide LED Screen + 4 Signature Emerald Shield Neon Signs (above BOSS6~8!)
+    addBox(gStage, 9.0, 2.0, 0.14, 0, 5.4, rearWallZ - 0.12, MAT.screen, 'LED_RearWall_Wide');
+    [-7.0, -4.6, 4.8, 7.2].forEach((nx, i) => {
+      addBox(gStage, 0.80, 0.95, 0.06, nx, 3.85, rearWallZ - 0.10, MAT.shieldNeon, `Neon_Shield_${i+1}`);
+    });
+
+    // 3-Row Stage Wing Light Racks (left above A BAR & right beside stage), all fixtures tilted forward (-rx) into Main Hall (+Z)
+    [-1, 1].forEach(side => {
+      for (let row = 0; row < 3; row++) {
+        const wy = 3.8 + row * 1.1;
+        if (side < 0) {
+          addBox(gStage, 2.3, 0.05, 0.08, -7.95, wy, ledZ + 0.15, MAT.darkMetal);
+          for (let col = 0; col < 4; col++) addFixture(gStage, -(6.95 + col * 0.65), wy - 0.18, ledZ + 0.35, -1.25, 0);
+        } else {
+          addBox(gStage, 3.4, 0.05, 0.08, 7.9, wy, ledZ + 0.25, MAT.darkMetal);
+          for (let col = 0; col < 4; col++) addFixture(gStage, 6.5 + col * 0.90, wy - 0.18, ledZ + 0.40, -1.25, 0);
+        }
+      }
+    });
+
+    // ==================== 03 左右侧墙 3 块竖屏与墙面灯阵 ====================
+    const gSideWalls = new THREE.Group(); gSideWalls.name = '03_SideWalls_LED_And_Fixtures'; rootModel.add(gSideWalls);
+    const sideScreenZsL = [-6.45, -1.0, 4.8];
+    const sideScreenZsR = [-6.8, -1.0, 4.8];
+    [-1, 1].forEach(side => {
+      const wallBaseX = side < 0 ? leftWallX : rightWallX;
+      const wx = wallBaseX - side * 0.12;
+      const scZs = side < 0 ? sideScreenZsL : sideScreenZsR;
+      scZs.forEach((sz, idx) => {
+        const scr = addBox(gSideWalls, 0.12, 3.6, 2.3, wx, 5.2, sz, MAT.screen, `LED_SideWall_${side<0?'L':'R'}_${idx+1}`);
+        scr.rotation.z = side * 0.06;
+      });
+      const railLen = side < 0 ? 15.70 : 18.0;
+      const railMidZ = side < 0 ? 0.15 : -1.0;
+      const zStart = side < 0 ? -7.4 : -9.0;
+      for (let row = 0; row < 3; row++) {
+        const ry = 3.8 + row * 1.15;
+        addBox(gSideWalls, 0.06, 0.05, railLen, wallBaseX - side * 0.16, ry, railMidZ, MAT.darkMetal);
+        for (let z = zStart; z <= 7.2; z += 1.3) {
+          if (scZs.some(sz => Math.abs(z - sz) < 1.25)) continue;
+          addFixture(gSideWalls, wallBaseX - side * 0.34, ry - 0.16, z, 0, side * Math.PI/2);
+        }
+      }
+    });
+
+    // ==================== 04 中轴可升降主桁架 ====================
+    const gCenterTruss = new THREE.Group(); gCenterTruss.name = '04_Center_Mechanical_Truss'; rootModel.add(gCenterTruss);
+    gCenterTruss.position.set(0.15, 6.8, -1.5);
+    buildTruss(gCenterTruss, 15.5, 0.62, 'z', 'Center_Spine_Truss');
+    for (let z = -7.2; z <= 7.21; z += 0.96) {
+      addFixture(gCenterTruss, -0.32, -0.52, z, 0, 0); addFixture(gCenterTruss, 0.32, -0.52, z, 0, 0);
+      addFixture(gCenterTruss, -0.32,  0.52, z, Math.PI, 0); addFixture(gCenterTruss, 0.32, 0.52, z, Math.PI, 0);
+    }
+
+    // ==================== 05 6 组机械升降 LED 吊箱 ====================
+    const gLedBoxes = new THREE.Group(); gLedBoxes.name = '05_Kinetic_LED_Boxes_6x'; rootModel.add(gLedBoxes);
+    const kineticBoxes = [];
+    [-1, 1].forEach(side => {
+      [-6.2, -1.2, 3.8].forEach((bz, idx) => {
+        const bGrp = new THREE.Group();
+        bGrp.name = `Kinetic_LED_Box_${side<0?'L':'R'}_${idx+1}`;
+        bGrp.position.set(side * 4.2, 6.0, bz);
+        bGrp.rotation.z = side * THREE.MathUtils.degToRad(12);
+        addBox(bGrp, 3.8, 1.05, 3.4, 0, 0, 0, MAT.screen, bGrp.name + '_LED');
+        addBox(bGrp, 3.9, 0.08, 3.5, 0, -0.55, 0, MAT.darkMetal);
+        for (let ix = -1.3; ix <= 1.31; ix += 0.86) {
+          for (let iz = -1.15; iz <= 1.16; iz += 1.15) addFixture(bGrp, ix, -0.76, iz, 0, 0);
+        }
+        gLedBoxes.add(bGrp);
+        kineticBoxes.push({ grp: bGrp, side, baseY: 6.0, idx });
+      });
+    });
+
+    // ==================== 06 左右纵向升降边桁架 ====================
+    const gSideTrusses = new THREE.Group(); gSideTrusses.name = '06_Side_Longitudinal_Trusses'; rootModel.add(gSideTrusses);
+    const sideTrussGrps = [];
+    [-1, 1].forEach(side => {
+      const sGrp = new THREE.Group();
+      sGrp.name = `Side_Truss_${side<0?'Left':'Right'}`;
+      sGrp.position.set(side < 0 ? (leftWallX + 1.80) : (rightWallX - 2.0), 5.4, -1.0);
+      buildTruss(sGrp, 17.5, 0.48, 'z', sGrp.name + '_Beam');
+      for (let z = -8.2; z <= 8.21; z += 1.1) {
+        addFixture(sGrp, 0, -0.44, z, 0, 0); addFixture(sGrp, 0, 0.44, z, Math.PI, 0);
+      }
+      gSideTrusses.add(sGrp);
+      sideTrussGrps.push({ grp: sGrp, side });
+    });
+
+    // ==================== 07~10b 实拍级卡座/镂空茶几/蓝光拱门/酒柜/高脚桌椅 ====================
+    const gBooths     = new THREE.Group(); gBooths.name     = '07_Zones_0_1_2_Booths_And_Catwalks'; rootModel.add(gBooths);
+    const gRearTiers  = new THREE.Group(); gRearTiers.name  = '08_Zone3_And_BOSS_VIP_Tiers';        rootModel.add(gRearTiers);
+    const gFacilities = new THREE.Group(); gFacilities.name = '09_ABAR_VJLJ_SpringFloor_WC';        rootModel.add(gFacilities);
+    const gEntrance   = new THREE.Group(); gEntrance.name   = '09b_Entrance_Foyer_Corridor';        rootModel.add(gEntrance);
+    const gHigh       = new THREE.Group(); gHigh.name       = '10_HighTables_And_BarStools';        rootModel.add(gHigh);
+    const gProps      = new THREE.Group(); gProps.name      = '10b_Table_Props_And_NeonArches';     rootModel.add(gProps);
+
+    const SIDE_STEP_H = 0.34;
+    const leftWalkW = -6.83 - leftWallX;
+    const leftWalkMidX = (leftWallX - 6.83) / 2;
+    addBox(gShell, leftWalkW, SIDE_STEP_H, rearWallZ - (-15.0), leftWalkMidX, SIDE_STEP_H / 2, (-15.0 + rearWallZ) / 2, MAT.walkway, 'Walkway_Left_Raised_2Steps');
+    addBox(gShell, 0.36, SIDE_STEP_H / 2, 2.3, -6.65, SIDE_STEP_H / 4,  2.45, MAT.walkway, 'Walkway_Left_Step_ToZone3');
+    addBox(gShell, 0.36, SIDE_STEP_H / 2, 1.9, -6.65, SIDE_STEP_H / 4, -5.50, MAT.walkway, 'Walkway_Left_Step_MidGap');
+
+    addBox(gShell, 3.87, SIDE_STEP_H, 14.0,  9.065, SIDE_STEP_H / 2, -3.2, MAT.walkway, 'Walkway_Right_Raised_2Steps');
+    addBox(gShell, 0.36, SIDE_STEP_H / 2, 2.3,  6.95, SIDE_STEP_H / 4,  2.45, MAT.walkway, 'Walkway_Right_Step_ToZone3');
+    addBox(gShell, 0.36, SIDE_STEP_H / 2, 4.6,  6.95, SIDE_STEP_H / 4, -5.60, MAT.walkway, 'Walkway_Right_Step_Front');
+
+    const itemByLabel = new Map();
+    layout.items.forEach(it => itemByLabel.set(it.label, it));
+    const handledIds = new Set();
+
+    // Shared Prop Geometries for 60fps performance
+    const archOuterGeo = new THREE.TorusGeometry(0.22, 0.015, 8, 20, Math.PI);
+    const archInnerGeo = new THREE.TorusGeometry(0.17, 0.013, 8, 20, Math.PI);
+    const archBaseGeo  = new THREE.CylinderGeometry(0.15, 0.17, 0.04, 16);
+    const cupGeo       = new THREE.CylinderGeometry(0.032, 0.024, 0.11, 8);
+    const bucketGeo    = new THREE.CylinderGeometry(0.095, 0.075, 0.16, 12);
+    const bottleGeo    = new THREE.CylinderGeometry(0.035, 0.042, 0.28, 8);
+
+    // Iconic Glowing Cyan Double-Arch Display Stand (FZ2A1753_0025 / FZ2A1758_0018 / FZ2A1762_0025)
+    function addNeonArchDisplay(parent, x, y, z, rotY = 0) {
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z); grp.rotation.y = rotY;
+      regMesh(new THREE.Mesh(archBaseGeo, MAT.darkMetal), MAT.darkMetal, grp);
+      const a1 = new THREE.Mesh(archOuterGeo, MAT.neonArch); a1.position.y = 0.04; regMesh(a1, MAT.neonArch, grp);
+      const a2 = new THREE.Mesh(archInnerGeo, MAT.neonArch); a2.position.y = 0.04; regMesh(a2, MAT.neonArch, grp);
+      addBox(grp, 0.16, 0.11, 0.03, 0, 0.25, 0, MAT.inSign);
+      const bot = new THREE.Mesh(bottleGeo, MAT.bottle); bot.position.set(0, 0.15, 0.04); regMesh(bot, MAT.bottle, grp);
+      parent.add(grp);
+    }
+
+    function addTableGlassware(parent, x, y, z) {
+      const grp = new THREE.Group(); grp.position.set(x, y, z);
+      const bk = new THREE.Mesh(bucketGeo, MAT.steel); bk.position.set(0, 0.08, 0); regMesh(bk, MAT.steel, grp);
+      [[-0.12, 0.08], [0.12, -0.06], [0.06, 0.14]].forEach(([dx, dz]) => {
+        const c = new THREE.Mesh(cupGeo, MAT.glassCup); c.position.set(dx, 0.055, dz); regMesh(c, MAT.glassCup, grp);
+      });
+      parent.add(grp);
+    }
+
+    // Detailed iN Glass Wine Cabinet with glowing shelves & hanging inverted champagne glasses (FZ2A1758_0018)
+    function addWineCabinet(parent, x, y0, z, name) {
+      const grp = new THREE.Group(); grp.name = name;
+      addBox(grp, 0.72, 0.14, 0.48, x, y0 + 0.07, z, MAT.darkMetal);
+      addBox(grp, 0.72, 0.22, 0.48, x, y0 + 1.32, z, MAT.darkMetal);
+      addBox(grp, 0.48, 0.16, 0.02, x, y0 + 1.32, z + 0.25, MAT.inSign);
+      addBox(grp, 0.48, 0.16, 0.02, x, y0 + 1.32, z - 0.25, MAT.inSign);
+      [[-0.34,-0.22],[0.34,-0.22],[-0.34,0.22],[0.34,0.22]].forEach(([dx,dz]) => {
+        addBox(grp, 0.035, 1.35, 0.035, x + dx, y0 + 0.70, z + dz, MAT.darkMetal);
+      });
+      addBox(grp, 0.68, 1.06, 0.44, x, y0 + 0.68, z, MAT.glassCab);
+      // Glowing cool-white LED shelf bars + hanging glasses + bottom bottles
+      addBox(grp, 0.64, 0.025, 0.38, x, y0 + 0.50, z, MAT.cabGlow);
+      addBox(grp, 0.64, 0.025, 0.38, x, y0 + 0.88, z, MAT.cabGlow);
+      addBox(grp, 0.60, 0.015, 0.34, x, y0 + 1.19, z, MAT.cabGlow);
+      for (let gx = -0.22; gx <= 0.23; gx += 0.15) {
+        const g = new THREE.Mesh(cupGeo, MAT.glassCup);
+        g.position.set(x + gx, y0 + 1.09, z); g.rotation.x = Math.PI;
+        regMesh(g, MAT.glassCup, grp);
+      }
+      [-0.14, 0.14].forEach(bx => {
+        const b = new THREE.Mesh(bottleGeo, MAT.bottle); b.position.set(x + bx, y0 + 0.65, z); regMesh(b, MAT.bottle, grp);
+      });
+      parent.add(grp);
+    }
+
+    // Enclosed Brushed Dark-Silver Cubby-Cabinet Booth Table + Recessed Smoked Glass Top (FZ2A1757_0008 / FZ2A1757_0028)
+    function addClubTable(parent, w, h, d, x, y0, z, name, addArch = false, archRotY = 0, openFace = 'nz') {
+      const grp = new THREE.Group();
+      grp.position.set(x, y0, z);
+      let yaw = 0, lw = w, ld = d;
+      if (openFace === 'pz')      { yaw = 0;            lw = w; ld = d; }
+      else if (openFace === 'nz') { yaw = Math.PI;      lw = w; ld = d; }
+      else if (openFace === 'px') { yaw = Math.PI / 2;  lw = d; ld = w; }
+      else if (openFace === 'nx') { yaw = -Math.PI / 2; lw = d; ld = w; }
+      grp.rotation.y = yaw;
+      parent.add(grp);
+
+      const bodyH = h - 0.10;
+      const bodyMidY = 0.06 + bodyH / 2;
+      // Recessed dark plinth
+      addBox(grp, lw - 0.08, 0.06, ld - 0.08, 0, 0.03, 0, MAT.darkMetal);
+      // Brushed dark-silver enclosed shell (bottom + left/right walls + back wall)
+      addBox(grp, lw, 0.03, ld, 0, 0.075, 0, MAT.tableBody);
+      addBox(grp, 0.035, bodyH, ld, -(lw/2 - 0.0175), bodyMidY, 0, MAT.tableBody);
+      addBox(grp, 0.035, bodyH, ld,  (lw/2 - 0.0175), bodyMidY, 0, MAT.tableBody);
+      addBox(grp, lw - 0.07, bodyH, 0.035, 0, bodyMidY, -(ld/2 - 0.0175), MAT.tableBody);
+      // Recessed dark cubby cavity backing + interior center divider & mid shelf
+      addBox(grp, lw - 0.09, bodyH - 0.05, ld - 0.09, 0, bodyMidY, -0.03, MAT.tableCavity);
+      addBox(grp, 0.024, bodyH - 0.04, ld - 0.06, 0, bodyMidY, 0, MAT.tableBody);
+      addBox(grp, lw - 0.07, 0.022, ld - 0.06, 0, 0.06 + bodyH * 0.48, 0, MAT.tableBody);
+      // Subtle tissue box & bottle prop tucked inside open cubby
+      addBox(grp, Math.min(0.16, lw * 0.18), 0.075, 0.10, -lw * 0.22, 0.06 + bodyH * 0.48 + 0.048, 0.02, MAT.darkSofa);
+      const cBot = new THREE.Mesh(bottleGeo, MAT.bottle);
+      cBot.scale.set(0.85, 0.72, 0.85);
+      cBot.position.set(lw * 0.22, 0.19, 0.02);
+      regMesh(cBot, MAT.bottle, grp);
+
+      // Wide brushed metallic top bezel frame (4 perimeter bars) + recessed smoked glass tabletop
+      const rimW = 0.055;
+      addBox(grp, lw, 0.04, rimW, 0, h - 0.02,  (ld/2 - rimW/2), MAT.tableBody);
+      addBox(grp, lw, 0.04, rimW, 0, h - 0.02, -(ld/2 - rimW/2), MAT.tableBody);
+      addBox(grp, rimW, 0.04, ld - rimW * 2, -(lw/2 - rimW/2), h - 0.02, 0, MAT.tableBody);
+      addBox(grp, rimW, 0.04, ld - rimW * 2,  (lw/2 - rimW/2), h - 0.02, 0, MAT.tableBody);
+      addBox(grp, lw - 0.10, 0.022, ld - 0.10, 0, h - 0.014, 0, MAT.tableTop, name);
+
+      if (addArch) {
+        addNeonArchDisplay(gProps, x, y0 + h, z - d * 0.18, archRotY);
+        addTableGlassware(gProps, x, y0 + h, z + d * 0.18);
+      } else {
+        addBox(gProps, 0.22, 0.035, 0.16, x, y0 + h + 0.0175, z - d * 0.16, MAT.cabGlow);
+        const topBot = new THREE.Mesh(bottleGeo, MAT.bottle);
+        topBot.position.set(x, y0 + h + 0.175, z - d * 0.16);
+        regMesh(topBot, MAT.bottle, gProps);
+        addTableGlassware(gProps, x, y0 + h, z + d * 0.14);
+      }
+    }
+
+    // Matching Rectangular Dark Leather Booth Ottoman Stool (FZ2A1757_0008 / FZ2A1753_0005)
+    function addBoothOttoman(parent, w, h, d, x, y0, z, name) {
+      const grp = new THREE.Group();
+      grp.name = name;
+      grp.position.set(x, y0, z);
+      addBox(grp, w - 0.06, 0.05, d - 0.06, 0, 0.025, 0, MAT.darkMetal);
+      addBox(grp, w, h - 0.08, d, 0, 0.05 + (h - 0.08)/2, 0, MAT.darkSofa, name + '_Body');
+      addBox(grp, w - 0.04, 0.04, d - 0.04, 0, h - 0.01, 0, MAT.darkSofa);
+      parent.add(grp);
+    }
+
+    const ARCH_BOOTHS = new Set(['001','003','006','102','202','302','305','BOSS2','BOSS7','BOSS5']);
+
+    // Zones 0/1/2 Sculpted Leather Sofa Columns (with rounded bolsters + base LED strip!)
+    function buildConnectedColumn(labels, facingDir, rowName, snapBackEdgeX = null) {
+      const items = labels.map(l => itemByLabel.get(l)).filter(Boolean);
+      if (!items.length) return;
+      items.forEach(it => handledIds.add(it.id));
+
+      const avgX = items.reduce((s, it) => s + it.x, 0) / items.length;
+      const avgW = items.reduce((s, it) => s + it.w, 0) / items.length;
+      const minZ = Math.min(...items.map(it => it.z - it.d / 2));
+      const maxZ = Math.max(...items.map(it => it.z + it.d / 2));
+      const totalD = maxZ - minZ;
+      const midZ = (minZ + maxZ) / 2;
+
+      const backThick = 0.36;
+      const backX = (snapBackEdgeX !== null) ? (snapBackEdgeX + facingDir * (backThick / 2)) : (avgX - facingDir * (avgW * 0.36));
+      const seatW = 0.56;
+      const seatX = backX + facingDir * (backThick / 2 + seatW / 2 - 0.02);
+      const tblW  = 0.58;
+      const tblX  = backX + facingDir * (backThick / 2 + seatW + 0.26 + tblW / 2);
+
+      // Floor kickplate + glowing base LED strip
+      addBox(gBooths, seatW + 0.02, 0.08, totalD - 0.06, seatX, 0.04, midZ, MAT.darkMetal);
+      addBox(gBooths, 0.02, 0.025, totalD - 0.12, seatX + facingDir * (seatW/2 + 0.015), 0.05, midZ, MAT.boothStrip);
+      // Sculpted dark leather backrest + rounded top roll + rounded front seat lip
+      addBox(gBooths, backThick, 0.72, totalD, backX, 0.36, midZ, MAT.darkSofa, `${rowName}_Back`);
+      addCyl(gBooths, 0.16, 0.16, totalD, 12, backX, 0.72, midZ, Math.PI/2, 0, 0, MAT.darkSofa, `${rowName}_BackRoll`);
+      addBox(gBooths, seatW - 0.08, 0.34, totalD - 0.08, seatX - facingDir * 0.04, 0.25, midZ, MAT.darkSofa, `${rowName}_Seat`);
+      addCyl(gBooths, 0.11, 0.11, totalD - 0.08, 12, seatX + facingDir * (seatW/2 - 0.10), 0.31, midZ, Math.PI/2, 0, 0, MAT.darkSofa, `${rowName}_SeatRoll`);
+      // Outer end armrests
+      const armW = backThick + seatW;
+      const armX = backX + facingDir * (armW / 2 - backThick / 2);
+      addBox(gBooths, armW, 0.72, 0.24, armX, 0.36, minZ + 0.12, MAT.darkSofa, `${rowName}_EndF`);
+      addBox(gBooths, armW, 0.72, 0.24, armX, 0.36, maxZ - 0.12, MAT.darkSofa, `${rowName}_EndR`);
+
+      items.forEach(it => {
+        const hasArch = ARCH_BOOTHS.has(it.label);
+        const tblD = it.d * 0.54;
+        addClubTable(gBooths, tblW, 0.60, tblD, tblX, 0, it.z, `Booth_${it.label}_Table`, hasArch, facingDir > 0 ? Math.PI/2 : -Math.PI/2, facingDir > 0 ? 'px' : 'nx');
+        addBoothOttoman(gBooths, 0.48, 0.42, 0.36, tblX, 0, it.z + tblD / 2 + 0.22, `Ottoman_${it.label}`);
+        addLabel(it.label, seatX + facingDir * 0.2, 1.18, it.z, '#1e293b', '#f8fafc', 0.78);
+        if (['003','005','103','203'].includes(it.label)) {
+          addWineCabinet(gBooths, seatX, 0, maxZ + 0.35, `WineCabinet_${it.label}`);
+        }
+      });
+    }
+
+    // Rounded-U helper functions for Zone 3 (dark leather) & BOSS Zone (cream leather) curved 4-ribbed booths
+    function makeRoundedUPath2D(halfW, zFront, zBack, r, segsPerArc = 8) {
+      const rr = Math.max(0.05, Math.min(r, halfW - 0.02, zBack - zFront - 0.02));
+      const pts = [];
+      pts.push(new THREE.Vector2(-halfW, zFront));
+      // Left 90-degree corner arc: center (-halfW + rr, zBack - rr), angle PI -> PI/2
+      for (let i = 0; i <= segsPerArc; i++) {
+        const a = Math.PI - (i / segsPerArc) * (Math.PI / 2);
+        pts.push(new THREE.Vector2(-halfW + rr + Math.cos(a) * rr, (zBack - rr) + Math.sin(a) * rr));
+      }
+      // Right 90-degree corner arc: center (halfW - rr, zBack - rr), angle PI/2 -> 0
+      for (let i = 0; i <= segsPerArc; i++) {
+        const a = (Math.PI / 2) - (i / segsPerArc) * (Math.PI / 2);
+        pts.push(new THREE.Vector2((halfW - rr) + Math.cos(a) * rr, (zBack - rr) + Math.sin(a) * rr));
+      }
+      pts.push(new THREE.Vector2(halfW, zFront));
+      return pts;
+    }
+
+    function makeRoundedU3DCurve(pts2D, y) {
+      const path = new THREE.CurvePath();
+      for (let i = 0; i < pts2D.length - 1; i++) {
+        const a = pts2D[i], b = pts2D[i + 1];
+        if (a.distanceToSquared(b) < 1e-6) continue;
+        path.add(new THREE.LineCurve3(new THREE.Vector3(a.x, y, a.y), new THREE.Vector3(b.x, y, b.y)));
+      }
+      return path;
+    }
+
+    function addURibbonExtrude(parent, outerPts, innerPts, yBot, height, mat, bevelSize = 0, name = '') {
+      const shape = new THREE.Shape();
+      // World (x, z) -> Shape (x, -z) so rotation.x = -PI/2 maps shape +Y -> -Z and +Z extrude -> +Y
+      shape.moveTo(outerPts[0].x, -outerPts[0].y);
+      for (let i = 1; i < outerPts.length; i++) shape.lineTo(outerPts[i].x, -outerPts[i].y);
+      for (let i = innerPts.length - 1; i >= 0; i--) shape.lineTo(innerPts[i].x, -innerPts[i].y);
+      shape.closePath();
+
+      const extrudeH = Math.max(0.02, height - bevelSize * 2);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: extrudeH,
+        bevelEnabled: bevelSize > 0,
+        bevelThickness: bevelSize,
+        bevelSize: bevelSize,
+        bevelSegments: bevelSize > 0 ? 3 : 1,
+        curveSegments: 8
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = yBot + bevelSize;
+      return regMesh(m, mat, parent, name);
+    }
+
+    // True Curved Semi-Circular / Rounded U-Arc Booth with 4 Stacked Bolster Ribs + Cool-White Cove LED (FZ2A1757_0028 & FZ2A1759_0010)
+    function buildCurvedRibbedBooth(parent, cx, y0, cz, bayW, bayD, rotY, sofaMat, name) {
+      const grp = new THREE.Group();
+      grp.name = name;
+      grp.position.set(cx, y0, cz);
+      grp.rotation.y = rotY;
+      parent.add(grp);
+
+      const outerHW = bayW / 2 - 0.015;
+      const zBack = bayD / 2;
+      const zWingFront = bayD / 2 - Math.min(1.16, bayD * 0.62);
+      const outerR = Math.min(0.76, outerHW * 0.55, (zBack - zWingFront) * 0.72);
+
+      // Solid curved rear backing shell behind the 4 ribs
+      const shellOuter = makeRoundedUPath2D(outerHW, zWingFront, zBack, outerR, 8);
+      const shellInner = makeRoundedUPath2D(Math.max(0.20, outerHW - 0.13), zWingFront, zBack - 0.13, Math.max(0.10, outerR - 0.13), 8);
+      addURibbonExtrude(grp, shellOuter, shellInner, 0.06, 0.85, sofaMat, 0.008, `${name}_BackShell`);
+
+      // 4 stacked horizontal rounded bolster rolls (ribYs = [0.46, 0.585, 0.71, 0.835])
+      const ribYs = [0.46, 0.585, 0.71, 0.835];
+      const ribR = 0.076;
+      const endCapGeo = new THREE.SphereGeometry(ribR, 10, 8);
+      ribYs.forEach((ry, ri) => {
+        const inset = 0.105 - ri * 0.012;
+        const rCurve = Math.max(0.24, outerR - inset);
+        const pts = makeRoundedUPath2D(Math.max(0.25, outerHW - inset), zWingFront + 0.06, zBack - inset, rCurve, 8);
+        const cPath = makeRoundedU3DCurve(pts, ry);
+        const tubeGeo = new THREE.TubeGeometry(cPath, 40, ribR, 10, false);
+        regMesh(new THREE.Mesh(tubeGeo, sofaMat), sofaMat, grp, `${name}_Rib_${ri + 1}`);
+        const pStart = cPath.getPoint(0), pEnd = cPath.getPoint(1);
+        [pStart, pEnd].forEach(ep => {
+          const cap = new THREE.Mesh(endCapGeo, sofaMat);
+          cap.position.copy(ep);
+          regMesh(cap, sofaMat, grp);
+        });
+      });
+
+      // Continuous recessed cool-white LED cove strip under lowest rib
+      const covePts = makeRoundedUPath2D(Math.max(0.25, outerHW - 0.155), zWingFront + 0.08, zBack - 0.155, Math.max(0.20, outerR - 0.155), 8);
+      const covePath = makeRoundedU3DCurve(covePts, 0.405);
+      regMesh(new THREE.Mesh(new THREE.TubeGeometry(covePath, 36, 0.015, 6, false), MAT.coveLed), MAT.coveLed, grp, `${name}_CoveLED`);
+
+      // Curved thick rounded seat cushion
+      const seatOuter = makeRoundedUPath2D(outerHW - 0.01, zWingFront - 0.06, zBack - 0.01, outerR, 8);
+      const seatInner = makeRoundedUPath2D(Math.max(0.20, outerHW - 0.56), zWingFront - 0.06, zBack - 0.56, Math.max(0.18, outerR - 0.56), 8);
+      addURibbonExtrude(grp, seatOuter, seatInner, 0.10, 0.28, sofaMat, 0.032, `${name}_Seat`);
+
+      // Recessed dark plinth + subtle base LED strip along inner edge
+      const plinthOuter = makeRoundedUPath2D(outerHW - 0.04, zWingFront - 0.03, zBack - 0.04, Math.max(0.15, outerR - 0.03), 8);
+      const plinthInner = makeRoundedUPath2D(Math.max(0.20, outerHW - 0.53), zWingFront - 0.03, zBack - 0.53, Math.max(0.16, outerR - 0.53), 8);
+      addURibbonExtrude(grp, plinthOuter, plinthInner, 0.0, 0.08, MAT.darkMetal, 0, `${name}_Plinth`);
+
+      const stripPath = makeRoundedU3DCurve(plinthInner, 0.035);
+      regMesh(new THREE.Mesh(new THREE.TubeGeometry(stripPath, 32, 0.012, 6, false), MAT.boothStrip), MAT.boothStrip, grp, `${name}_BaseStrip`);
+    }
+
+    // Zone 3 & BOSS VIP Tiers (Both use Curved 4-Ribbed U-Arc Sofas matching FZ2A1757_0028 & FZ2A1759_0010!)
+    function buildConnectedHorizontalTier(labels, rowName, addRailing, badgeBg, sofaMat, isRibbedBoss, zShift = 0, frontRailingZ = null) {
+      const items = labels.map(l => itemByLabel.get(l)).filter(Boolean);
+      if (!items.length) return;
+      items.sort((a, b) => a.x - b.x);
+      items.forEach(it => handledIds.add(it.id));
+
+      const y0 = items[0].yBase || 0;
+      const avgZ = items.reduce((s, it) => s + it.z, 0) / items.length + zShift;
+      const avgD = items.reduce((s, it) => s + it.d, 0) / items.length;
+      const minX = Math.min(...items.map(it => it.x - it.w / 2));
+      const maxX = Math.max(...items.map(it => it.x + it.w / 2));
+      const totalW = maxX - minX;
+      const midX = (minX + maxX) / 2;
+
+      const rz = (frontRailingZ !== null) ? frontRailingZ : (avgZ - avgD/2 - 0.10);
+      const deckFrontZ = (frontRailingZ !== null) ? (frontRailingZ - 0.04) : (avgZ - avgD/2 - 0.15);
+      const deckBackZ  = avgZ + avgD/2 + 0.15;
+
+      if (y0 > 0.02) {
+        addBox(gRearTiers, totalW + 0.3, y0, deckBackZ - deckFrontZ, midX, y0 / 2, (deckFrontZ + deckBackZ) / 2, MAT.stageDeck, `${rowName}_Deck`);
+        addBox(gRearTiers, totalW + 0.32, 0.04, 0.05, midX, y0 - 0.02, deckFrontZ, MAT.tableBody);
+      }
+
+      items.forEach((it, i) => {
+        const leftBound  = (i === 0) ? minX : (items[i - 1].x + items[i - 1].w / 2 + it.x - it.w / 2) / 2;
+        const rightBound = (i === items.length - 1) ? maxX : (it.x + it.w / 2 + items[i + 1].x - items[i + 1].w / 2) / 2;
+        const bayMidX = (leftBound + rightBound) / 2;
+        const bayW = rightBound - leftBound;
+        buildCurvedRibbedBooth(gRearTiers, bayMidX, y0, avgZ, bayW, avgD, 0, sofaMat, `${rowName}_${it.label}`);
+
+        const tz = it.z + zShift;
+        addClubTable(gRearTiers, it.w * 0.48, 0.62, 0.62, it.x, y0, tz - it.d / 2 + 0.36, `Table_${it.label}`, ARCH_BOOTHS.has(it.label), 0, 'nz');
+        addLabel(it.label, it.x, y0 + 1.25, tz, badgeBg, '#fef08a', 0.95);
+      });
+      if (addRailing) {
+        addBox(gRearTiers, totalW + 0.24, 0.95, 0.04, midX, y0 + 0.48, rz, MAT.glassRail, `${rowName}_RailingGlass`);
+        addBox(gRearTiers, totalW + 0.30, 0.055, 0.075, midX, y0 + 0.98, rz, MAT.steel, `${rowName}_RailingTopBar`);
+        for (let px = minX; px <= maxX + 0.05; px += totalW / 6) {
+          addBox(gRearTiers, 0.05, 0.98, 0.05, px, y0 + 0.49, rz, MAT.steel);
+        }
+      }
+    }
+
+    // Modern High Bar Stool with Sculpted Tapered Smoked-Acrylic Backrest (FZ2A1754_0028 / FZ2A1756_0010)
+    const stoolBackShape = new THREE.Shape();
+    stoolBackShape.moveTo(-0.175, 0);
+    stoolBackShape.lineTo( 0.175, 0);
+    stoolBackShape.lineTo( 0.115, 0.38);
+    stoolBackShape.lineTo(-0.115, 0.38);
+    stoolBackShape.closePath();
+    const stoolBackGeo = new THREE.ExtrudeGeometry(stoolBackShape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.005,
+      bevelSize: 0.005,
+      bevelSegments: 2
+    });
+    stoolBackGeo.translate(0, 0, -0.011);
+
+    function addBarStool(parent, x, baseY, z, yaw) {
+      const grp = new THREE.Group();
+      grp.position.set(x, baseY, z); grp.rotation.y = yaw;
+      const sh = 0.72;
+      // 4 sleek flat-blade splayed mirror-chrome legs (photos 192, 193)
+      [[-0.15,-0.15, 0.04,-0.04],[0.15,-0.15,-0.04,-0.04],[-0.15,0.15, 0.04,0.04],[0.15,0.15,-0.04,0.04]].forEach(([dx,dz,sx,sz]) => {
+        const leg = addBox(grp, 0.036, sh, 0.014, dx, sh/2, dz, MAT.mirrorChrome);
+        leg.rotation.z = sx; leg.rotation.x = sz;
+      });
+      // Mirror-chrome perimeter footrest bars at y = 0.25
+      addBox(grp, 0.28, 0.018, 0.016, 0, 0.25,  0.145, MAT.mirrorChrome);
+      addBox(grp, 0.28, 0.018, 0.016, 0, 0.25, -0.145, MAT.mirrorChrome);
+      addBox(grp, 0.016, 0.018, 0.28, -0.145, 0.25, 0, MAT.mirrorChrome);
+      addBox(grp, 0.016, 0.018, 0.28,  0.145, 0.25, 0, MAT.mirrorChrome);
+      // Mirror-chrome folded seat pan + slim dark leather cushion
+      addBox(grp, 0.36, 0.032, 0.35, 0, sh, 0, MAT.mirrorChrome);
+      addBox(grp, 0.34, 0.025, 0.33, 0, sh + 0.026, 0, MAT.darkSofa);
+      // Tapered chamfered mirror-chrome folded-steel backrest
+      const br = new THREE.Mesh(stoolBackGeo, MAT.mirrorChrome);
+      br.position.set(0, sh + 0.02, -0.165);
+      br.rotation.x = -0.12;
+      regMesh(br, MAT.mirrorChrome, grp, 'BarStool_ChromeBack');
+      parent.add(grp);
+    }
+
+    buildConnectedColumn(['108','107'],       +1, 'Zone1_108_107', -6.83);
+    buildConnectedColumn(['106','105'],       +1, 'Zone1_106_105', -6.83);
+    buildConnectedColumn(['101','102','103'], -1, 'Zone1_101_103', -2.45);
+    buildConnectedColumn(['001','002','003'], +1, 'Zone0_001_003', -1.95);
+    buildConnectedColumn(['007','006','005'], -1, 'Zone0_007_005',  2.25);
+    buildConnectedColumn(['201','202','203'], +1, 'Zone2_201_203',  2.75);
+    buildConnectedColumn(['206','205'],       -1, 'Zone2_206_205',  7.13);
+
+    buildConnectedHorizontalTier(['301','302','303','305'], 'Zone3_Row',     false, '#0f766e', MAT.darkSofa, false, +0.52);
+    buildConnectedHorizontalTier(['BOSS1','BOSS2','BOSS3'], 'BOSS_Tier1Row', true,  '#7c2d12', MAT.bossSofa, true,  +0.42, 4.95);
+    buildConnectedHorizontalTier(['BOSS6','BOSS7','BOSS8'], 'BOSS_Tier2Row', true,  '#7c2d12', MAT.bossSofa, true,  +0.42, 7.60);
+
+    for (const it of layout.items) {
+      if (handledIds.has(it.id) || it.type === 'stage' || it.type === 'dj') continue;
+      const lbl = it.label || '';
+
+      if (lbl.includes('马道')) {
+        const cwH = 0.82;
+        addBox(gBooths, it.w, cwH, it.d, it.x, cwH/2, it.z, MAT.catwalk, `Catwalk_${lbl}`);
+        addBox(gBooths, it.w + 0.04, 0.035, it.d + 0.04, it.x, cwH + 0.015, it.z, MAT.tableTrim);
+        addLabel('马道', it.x, cwH + 0.55, it.z, '#92400e', '#fef3c7', 0.8);
+      }
+      else if (lbl.includes('弹簧舞池')) {
+        const spH = 0.20;
+        addBox(gFacilities, it.w, spH, it.d, it.x, spH/2, it.z, MAT.spring, 'Spring_Dance_Floor');
+        addBox(gFacilities, it.w + 0.08, 0.04, it.d + 0.08, it.x, spH + 0.01, it.z, MAT.tableTrim);
+        addLabel('弹簧舞池', it.x, spH + 0.55, it.z, '#92400e', '#fef3c7', 0.9);
+      }
+      else if (lbl.toUpperCase().includes('WC')) {
+        addBox(gFacilities, 0.16, 2.4, it.d, leftWallX + 0.12, SIDE_STEP_H + 1.2, it.z, MAT.wcDoor, 'WC_Doorway');
+        addBox(gFacilities, 0.20, 0.12, it.d + 0.16, leftWallX + 0.14, SIDE_STEP_H + 2.44, it.z, MAT.tableTrim);
+        addLabel('WC', leftWallX + 0.55, SIDE_STEP_H + 2.75, it.z, '#334155', '#f8fafc', 0.85);
+      }
+      else if (lbl.includes('A BAR') || it.id === 'abar') {
+        // Large Sweeping Curved A BAR (A8) recessed into -X bay + Left Fire Exit Door (z=-9.45) + Flush Stage Corridor Wall
+        const barZ = -13.05;
+        const abarBackX = -10.95;
+        const abarAnchorX = leftWallX - 0.97; // -10.52
+        barWarmLight.position.set(-9.0, SIDE_STEP_H + 2.4, -12.6);
+        addBox(gFacilities, 0.16, H, 6.85, abarBackX - 0.08, H / 2, -11.175, MAT.wallIn, 'ABAR_BackWall');
+        addBox(gFacilities, 1.44, H, 0.16, -10.25, H / 2, -14.56, MAT.wallIn, 'ABAR_AlcoveEnd_Arch');
+        addBox(gFacilities, 1.44, H, 0.16, -10.25, H / 2, -7.75, MAT.wallIn, 'ABAR_AlcoveEnd_Hall');
+        addBox(gFacilities, 1.44, SIDE_STEP_H, 6.85, -10.25, SIDE_STEP_H / 2, -11.175, MAT.walkway, 'ABAR_AlcoveFloor');
+        addBox(gFacilities, 1.44, 0.18, 6.85, -10.25, H + 0.09, -11.175, MAT.ceiling, 'ABAR_AlcoveCeiling');
+        addBox(gFacilities, 0.18, H, 3.85, -6.74, H / 2, -13.075, MAT.wallIn, 'ABAR_Corridor_RightWall');
+        addBox(gFacilities, 0.05, 1.05, 0.85, -6.85, SIDE_STEP_H + 1.55, -12.30, MAT.noticeWhite, 'ABAR_Opp_Lightbox');
+        addBox(gFacilities, 0.20, 0.62, 0.40, -6.93, SIDE_STEP_H + 0.31, -12.30, MAT.fireBoxRed, 'ABAR_FireBox');
+
+        // Build Sweeping Curved Outer Bar Path recessed so straight counter outer edge sits at x=-9.12 (flush with archway cheek)
+        const barOuter = [];
+        for (let i = 0; i <= 5; i++) {
+          const a = (i / 5) * (Math.PI / 2);
+          barOuter.push(new THREE.Vector2(abarAnchorX + 1.40 * Math.sin(a), -14.48 + 0.65 * (1 - Math.cos(a))));
+        }
+        barOuter.push(new THREE.Vector2(-9.12, -13.10));
+        barOuter.push(new THREE.Vector2(-9.12, -12.15));
+        for (let i = 1; i <= 14; i++) {
+          const a = (i / 14) * (Math.PI / 2);
+          barOuter.push(new THREE.Vector2(abarAnchorX + 1.40 * Math.cos(a), -12.15 + 1.60 * Math.sin(a)));
+        }
+
+        function offsetCurve(pts, d) {
+          return pts.map((p, i) => {
+            const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)];
+            const tx = p1.x - p0.x, tz = p1.y - p0.y;
+            const l = Math.hypot(tx, tz) || 1;
+            // Outward normal (+X for +Z travel): (tz/l, -tx/l)
+            return new THREE.Vector2(p.x + (tz / l) * d, p.y - (tx / l) * d);
+          });
+        }
+        const barInner = offsetCurve(barOuter, -0.58);
+        const topOuter = offsetCurve(barOuter,  0.05);
+        const topInner = offsetCurve(barOuter, -0.62);
+        const railPts  = offsetCurve(barOuter,  0.10);
+
+        addURibbonExtrude(gFacilities, barOuter, barInner, SIDE_STEP_H, 1.00, MAT.barMarble, 0, 'ABAR_CurvedCounter');
+        addURibbonExtrude(gFacilities, topOuter, topInner, SIDE_STEP_H + 1.00, 0.06, MAT.tableTop, 0.008, 'ABAR_CurvedTopSlab');
+
+        // Custom Curved Dotted Purple Light Front Fascia with smooth arc-length UVs
+        const fasciaPts = offsetCurve(barOuter, 0.015);
+        const posArr = [], uvArr = [], idxArr = [];
+        let arcLen = 0;
+        for (let i = 0; i < fasciaPts.length; i++) {
+          if (i > 0) arcLen += fasciaPts[i].distanceTo(fasciaPts[i - 1]);
+          const p = fasciaPts[i];
+          posArr.push(p.x, SIDE_STEP_H + 0.08, p.y, p.x, SIDE_STEP_H + 0.96, p.y);
+          uvArr.push(arcLen * 0.42, 0, arcLen * 0.42, 1);
+          if (i < fasciaPts.length - 1) {
+            const a = i * 2, b = i * 2 + 1, c = i * 2 + 2, d = i * 2 + 3;
+            idxArr.push(a, c, b, b, c, d);
+          }
+        }
+        const fasciaGeo = new THREE.BufferGeometry();
+        fasciaGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+        fasciaGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+        fasciaGeo.setIndex(idxArr);
+        fasciaGeo.computeVertexNormals();
+        regMesh(new THREE.Mesh(fasciaGeo, MAT.barFrontDots), MAT.barFrontDots, gFacilities, 'ABAR_CurvedDottedFront');
+
+        // Curved Chrome Footrail
+        const railCurve = makeRoundedU3DCurve(railPts, SIDE_STEP_H + 0.16);
+        regMesh(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 36, 0.018, 8, false), MAT.steel), MAT.steel, gFacilities, 'ABAR_CurvedFootrail');
+
+        // Tabletop glowing lamp & shaker tins along curved bar
+        addCyl(gFacilities, 0.055, 0.055, 0.22, 12, -9.37, SIDE_STEP_H + 1.17, -12.6, 0, 0, 0, MAT.cabGlow);
+        [-13.5, -13.3, -11.7].forEach(sz => {
+          addCyl(gFacilities, 0.045, 0.032, 0.18, 10, -9.39, SIDE_STEP_H + 1.15, sz, 0, 0, 0, MAT.steel);
+        });
+        // 5 Mirror-Chrome Bar Stools along straight & sweeping curved front
+        [[-8.66, -13.85, -Math.PI/2], [-8.66, -13.20, -Math.PI/2], [-8.66, -12.55, -Math.PI/2], [-8.74, -11.90, -Math.PI/2 - 0.18], [-9.08, -11.25, -Math.PI/2 - 0.55]].forEach(([sx, sz, sy]) => {
+          addBarStool(gFacilities, sx, SIDE_STEP_H, sz, sy);
+        });
+        [[-7.85, -14.20], [-7.85, -12.50], [-7.85, -10.80]].forEach(([fx, fz]) => {
+          addBox(gFacilities, 0.18, 0.015, 0.24, fx, SIDE_STEP_H + 0.008, fz, MAT.exitGreen);
+        });
+
+        // Signature Stepped Pyramid Illuminated Liquor Bottle Wall (FZ2A1752 & photo 193)
+        const pyrX = abarBackX + 0.24;
+        addBox(gFacilities, 0.44, 0.92, 2.75, pyrX, SIDE_STEP_H + 0.46, barZ, MAT.darkMetal, 'ABAR_BottleBase');
+        const pyrTiers = [
+          { y: 0.98, d: 2.55, n: 11 },
+          { y: 1.22, d: 2.04, n: 9 },
+          { y: 1.46, d: 1.50, n: 7 },
+          { y: 1.70, d: 0.96, n: 4 }
+        ];
+        pyrTiers.forEach((tr, ti) => {
+          addBox(gFacilities, 0.34 - ti * 0.04, 0.05, tr.d, pyrX, SIDE_STEP_H + tr.y, barZ, MAT.cabGlow, `ABAR_PyramidStep_${ti+1}`);
+          for (let bi = 0; bi < tr.n; bi++) {
+            const bz = barZ - tr.d * 0.42 + (tr.n > 1 ? (bi / (tr.n - 1)) * tr.d * 0.84 : tr.d * 0.42);
+            const bMat = (bi + ti) % 2 === 0 ? MAT.bottle : MAT.glassCup;
+            const bot = new THREE.Mesh(bottleGeo, bMat);
+            bot.scale.set(1.0, 0.92 + ((bi * 3 + ti) % 4) * 0.09, 1.0);
+            bot.position.set(pyrX, SIDE_STEP_H + tr.y + 0.17, bz);
+            regMesh(bot, bMat, gFacilities);
+          }
+        });
+        addBox(gFacilities, 0.05, 0.34, 2.0, abarBackX + 0.04, SIDE_STEP_H + 2.85, barZ, MAT.abarSign, 'ABAR_WallSign');
+
+        // Left Fire Exit Door aligned flush on A BAR back wall (x = -10.95, z = -8.61)
+        addBox(gFacilities, 0.10, 2.38, 1.48, abarBackX + 0.05, SIDE_STEP_H + 1.19, -8.61, MAT.darkMetal, 'ABAR_Left_FireDoor');
+        addBox(gFacilities, 0.04, 2.34, 0.04, abarBackX + 0.10, SIDE_STEP_H + 1.17, -8.61, MAT.steel);
+        [-8.98, -8.24].forEach(hz => addBox(gFacilities, 0.04, 0.04, 0.42, abarBackX + 0.11, SIDE_STEP_H + 1.05, hz, MAT.steel));
+        addBox(gFacilities, 0.06, 0.18, 0.48, abarBackX + 0.05, SIDE_STEP_H + 2.58, -8.61, MAT.exitGreen, 'ABAR_Left_FireExitSign');
+
+        addLabel('A BAR', abarAnchorX + 0.4, SIDE_STEP_H + 3.4, barZ, '#92400e', '#fef3c7', 1.0);
+        addLabel('消防门', abarBackX + 0.45, SIDE_STEP_H + 2.95, -8.61, '#166534', '#dcfce7', 0.85);
+      }
+      else if (it.type === 'vjlj') {
+        addBox(gFacilities, it.w * 0.65, 1.08, it.d, it.x - it.w*0.15, SIDE_STEP_H + 0.54, it.z, MAT.vjlj, 'VJLJ_Desk');
+        addBox(gFacilities, it.w * 0.68, 0.04, it.d + 0.04, it.x - it.w*0.15, SIDE_STEP_H + 1.10, it.z, MAT.tableTrim);
+        [-0.9, 0.9].forEach(dz => {
+          const mon = addBox(gFacilities, 0.06, 0.38, 0.68, it.x - it.w*0.20, SIDE_STEP_H + 1.32, it.z + dz, MAT.vjScreen);
+          mon.rotation.z = -0.18;
+        });
+        addBox(gFacilities, 0.32, 0.95, it.d, it.x + it.w*0.36, SIDE_STEP_H + 0.475, it.z, MAT.darkMetal, 'VJLJ_BackWall');
+        addLabel('VJ \\ LJ', it.x, SIDE_STEP_H + 1.75, it.z, '#581c87', '#f3e8ff', 1.0);
+      }
+      else if (lbl === 'BOSS5') {
+        const y0 = it.yBase || 1.0;
+        const b3Right = 6.65;
+        const b5Right = it.x + it.w / 2 + 0.2;
+        const deckW = b5Right - b3Right;
+        const deckMidX = (b3Right + b5Right) / 2;
+        const deckZMin = Math.min(4.90, it.z - it.d / 2 - 0.15);
+        const deckZMax = Math.max(7.72, it.z + it.d / 2 + 0.15);
+        addBox(gRearTiers, deckW, y0, deckZMax - deckZMin, deckMidX, y0 / 2, (deckZMin + deckZMax) / 2, MAT.stageDeck, 'Deck_BOSS5_Connected');
+        // Curved 4-ribbed U-arc sofa rotated +PI/2 so backrest sits at +X and mouth opens to -X
+        buildCurvedRibbedBooth(gRearTiers, it.x, y0, it.z, it.d, it.w, Math.PI / 2, MAT.bossSofa, 'BOSS5_CurvedSofa');
+        addClubTable(gRearTiers, 0.56, 0.62, 1.48, it.x - it.w/2 + 0.34, y0, it.z, 'BOSS5_Table', true, -Math.PI/2, 'nx');
+        addBox(gRearTiers, deckW, 0.95, 0.04, deckMidX, y0 + 0.48, deckZMin + 0.05, MAT.glassRail, 'RailingGlass_BOSS5_Front');
+        addBox(gRearTiers, deckW, 0.055, 0.075, deckMidX, y0 + 0.98, deckZMin + 0.05, MAT.steel, 'RailingBar_BOSS5_Front');
+        addLabel('BOSS5', it.x, y0 + 1.25, it.z, '#7c2d12', '#fef08a', 0.95);
+      }
+      else if (it.type === 'high') {
+        const onRaised = (it.x <= -7.1) || (it.x >= 7.3 && it.z <= 3.8);
+        const baseY = onRaised ? SIDE_STEP_H : (it.yBase || 0);
+        const h = it.h || 1.05;
+        // 4 straight slim matte-black square-tube legs + low perimeter stretchers + lower shelf + satin dark tabletop (NO gold rim!)
+        const lx = it.w/2 - 0.05, lz = it.d/2 - 0.05;
+        [[-lx,-lz],[lx,-lz],[-lx,lz],[lx,lz]].forEach(([dx,dz]) => {
+          addBox(gHigh, 0.036, h - 0.04, 0.036, it.x + dx, baseY + (h - 0.04)/2, it.z + dz, MAT.darkMetal);
+        });
+        addBox(gHigh, it.w - 0.10, 0.025, 0.025, it.x, baseY + 0.24, it.z - lz, MAT.darkMetal);
+        addBox(gHigh, it.w - 0.10, 0.025, 0.025, it.x, baseY + 0.24, it.z + lz, MAT.darkMetal);
+        addBox(gHigh, 0.025, 0.025, it.d - 0.10, it.x - lx, baseY + 0.24, it.z, MAT.darkMetal);
+        addBox(gHigh, 0.025, 0.025, it.d - 0.10, it.x + lx, baseY + 0.24, it.z, MAT.darkMetal);
+        addBox(gHigh, it.w - 0.12, 0.02, it.d - 0.12, it.x, baseY + 0.24, it.z, MAT.darkMetal);
+        addBox(gHigh, it.w - 0.08, 0.035, it.d - 0.08, it.x, baseY + h - 0.05, it.z, MAT.darkMetal);
+        addBox(gHigh, it.w, 0.036, it.d, it.x, baseY + h - 0.018, it.z, MAT.highTableTop, `HighTable_Top_${lbl}`);
+        // Tall glowing frosted-emerald cylindrical lamp + 4 small glasses + ashtray (FZ2A1754_0028 / FZ2A1756_0010)
+        const lampOffX = (it.x <= -7.1) ? -0.14 : (it.x >= 8.5 ? 0.14 : 0);
+        const lampOffZ = (it.x > -7.1 && it.x < 8.5) ? -0.14 : 0;
+        addCyl(gHigh, 0.052, 0.052, 0.23, 14, it.x + lampOffX, baseY + h + 0.115, it.z + lampOffZ, 0, 0, 0, MAT.tableLamp);
+        addCyl(gHigh, 0.055, 0.050, 0.025, 12, it.x - lampOffX * 0.6 + 0.08, baseY + h + 0.0125, it.z + 0.12, 0, 0, 0, MAT.darkMetal);
+        [[0.16, 0.04], [0.23, -0.02], [0.14, -0.10], [0.22, 0.11]].forEach(([gx, gz]) => {
+          const cx = (it.x >= 8.5) ? (it.x - gx) : (it.x + gx);
+          const cp = new THREE.Mesh(cupGeo, MAT.glassCup);
+          cp.position.set(cx, baseY + h + 0.055, it.z + gz);
+          regMesh(cp, MAT.glassCup, gHigh);
+        });
+        // Real Stool Placement: flanking -Z and +Z along the wall (never jutting into walking aisle!)
+        if (it.x <= -7.1) {
+          addBarStool(gHigh, it.x + 0.04, baseY, it.z - 0.64, 0);
+          addBarStool(gHigh, it.x + 0.04, baseY, it.z + 0.64, Math.PI);
+        } else if (it.x >= 8.5) {
+          addBarStool(gHigh, it.x - 0.04, baseY, it.z - 0.56, 0);
+          addBarStool(gHigh, it.x - 0.04, baseY, it.z + 0.56, Math.PI);
+        } else {
+          addBarStool(gHigh, it.x - 0.22, baseY, it.z + 0.58, Math.PI);
+          addBarStool(gHigh, it.x + 0.22, baseY, it.z + 0.58, Math.PI);
+        }
+      }
+    }
+
+    // ==================== 09b 大门门头、前厅前台、安检门、满天星长廊、关公台、圆弧门洞 ====================
+    {
+      const ey = SIDE_STEP_H; // 0.34m flush with A BAR walkway
+      const ecH = 3.55;       // corridor ceiling height (y = 0.34 -> 3.89)
+      const cMinZ = -20.4, cMaxZ = -15.0;
+      const midCZ = (cMinZ + cMaxZ) / 2; // -17.7
+      const foyerX = -13.6;
+
+      // Grey Cobblestone Street Apron + 3 Granite Steps + Welcome Mat (photos 182~185)
+      addBox(gEntrance, 5.2, 0.08, 9.6, -16.2, 0.04, -16.8, MAT.cobbleStreet, 'Entrance_ExteriorApron');
+      for (let st = 0; st < 3; st++) {
+        const sh = (ey / 3) * (st + 1);
+        const sx = -14.4 + st * 0.30;
+        addBox(gEntrance, 0.32, sh, 3.2, sx, sh / 2, -16.5, MAT.cobbleStreet, `Entrance_Step_${st+1}`);
+        addBox(gEntrance, 0.03, 0.025, 3.16, sx - 0.16, sh - 0.015, -16.5, MAT.goldGrid);
+      }
+      addBox(gEntrance, 0.90, 0.02, 2.20, foyerX - 0.55, ey + 0.01, -16.5, MAT.welcomeMat, 'Entrance_WelcomeMat');
+
+      // Dual Matching Black-Veined Marble Ledges + Splayed Matte-Charcoal Facade Wings (photos 182~185)
+      addBox(gEntrance, 1.30, ey, 2.50, -14.20, ey / 2, -19.25, MAT.corridorFloor, 'Entrance_MarbleLedge_L');
+      addBox(gEntrance, 1.30, ey, 2.30, -14.20, ey / 2, -13.85, MAT.corridorFloor, 'Entrance_MarbleLedge_R');
+      const wingH = ecH + 1.55;
+      const wingL = addBox(gEntrance, 0.22, wingH, 2.76, -14.175, ey + wingH / 2, -19.30, MAT.facadePanel, 'Entrance_SplayedWing_L');
+      wingL.rotation.y = 0.431;
+      const wingR = addBox(gEntrance, 0.22, wingH, 2.76, -14.175, ey + wingH / 2, -13.70, MAT.facadePanel, 'Entrance_SplayedWing_R');
+      wingR.rotation.y = -0.431;
+      const plaqueL = addBox(gEntrance, 0.04, 0.44, 0.34, -14.32, ey + 1.48, -19.55, MAT.noticeWhite, 'Entrance_LeftNotice');
+      plaqueL.rotation.y = 0.431;
+      [ey + 0.95, ey + 1.45].forEach(sy => {
+        const slit = addBox(gEntrance, 0.04, 0.035, 0.48, -14.32, sy, -13.45, pureWhiteMat);
+        slit.rotation.y = -0.431;
+      });
+
+      // Twin 2-Brick-Wide Glass-Block Columns + 4-Bay Black-Metal Storefront + Handles
+      addBox(gEntrance, 0.42, ecH - 0.05, 0.44, foyerX - 0.06, ey + (ecH - 0.05)/2, -17.92, MAT.goldGrid, 'Entrance_GoldPillar_L');
+      addBox(gEntrance, 0.42, ecH - 0.05, 0.44, foyerX - 0.06, ey + (ecH - 0.05)/2, -15.08, MAT.goldGrid, 'Entrance_GoldPillar_R');
+      addBox(gEntrance, 0.16, 0.96, 2.55, foyerX - 0.04, ey + 3.02, -16.5, MAT.screen, 'Entrance_HeaderLED');
+      addBox(gEntrance, 0.36, 0.16, 2.68, foyerX + 0.06, ey + 2.48, -16.5, MAT.darkMetal);
+      [-17.70, -15.30].forEach(jz => addBox(gEntrance, 0.34, 2.52, 0.10, foyerX + 0.06, ey + 1.26, jz, MAT.darkMetal));
+      addBox(gEntrance, 0.04, 2.46, 2.38, foyerX + 0.08, ey + 1.23, -16.5, MAT.glassCab, 'Entrance_GlassDoors');
+      [-17.15, -16.50, -15.85].forEach(mzBar => addBox(gEntrance, 0.07, 2.46, 0.045, foyerX + 0.08, ey + 1.23, mzBar, MAT.darkMetal));
+      [-16.58, -16.42].forEach(hz => addBox(gEntrance, 0.10, 0.86, 0.025, foyerX + 0.06, ey + 1.22, hz, MAT.canopySilver));
+
+      // Cantilevered Glass & Brushed-Silver Entrance Canopy (雨棚) + 5 Ribs + Downlights + Rooftop iN CLUB Sign
+      addBox(gEntrance, 0.14, 0.22, 5.40, foyerX - 1.72, ey + 3.58, -16.5, MAT.canopySilver, 'Entrance_CanopyFascia');
+      addBox(gEntrance, 1.76, 0.20, 0.14, foyerX - 0.88, ey + 3.58, -19.13, MAT.canopySilver);
+      addBox(gEntrance, 1.76, 0.20, 0.14, foyerX - 0.88, ey + 3.58, -13.87, MAT.canopySilver);
+      addBox(gEntrance, 1.72, 0.04, 5.30, foyerX - 0.88, ey + 3.60, -16.5, MAT.canopyGlass, 'Entrance_CanopyGlass');
+      [-18.7, -17.6, -16.5, -15.4, -14.3].forEach(rz => {
+        addBox(gEntrance, 1.72, 0.10, 0.06, foyerX - 0.88, ey + 3.54, rz, MAT.darkMetal);
+        addCyl(gEntrance, 0.055, 0.055, 0.03, 10, foyerX - 1.15, ey + 3.49, rz, 0, 0, 0, MAT.lens);
+      });
+      addBox(gEntrance, 0.28, 1.50, 5.20, foyerX - 0.45, ey + 4.35, -16.5, MAT.facadePanel, 'Entrance_RooftopParapet');
+      const signGlow3DMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.65, roughness: 0.18 });
+      new GLTFLoader().load('./assets/sign_inclub.glb', (gltf) => {
+        const root = gltf.scene;
+        root.traverse(ch => { if (ch.isMesh) { ch.material = signGlow3DMat; ch.castShadow = true; } });
+        root.position.set(foyerX - 0.65, ey + 4.18, -16.5);
+        gEntrance.add(root);
+      }, undefined, (err) => console.warn('Sign GLB load failed:', err));
+
+      // Signature Golden Mecha Mascot Statue on Slim Iron Plinth (Authentic C4D Model GLB)
+      const masGrp = new THREE.Group(); masGrp.name = 'Entrance_GoldenMechaMascot';
+      masGrp.position.set(foyerX - 0.65, ey, -18.62);
+      addBox(masGrp, 0.88, 0.06, 0.88, 0, 0.03, 0, MAT.darkMetal);
+      new GLTFLoader().load('./assets/mascot.glb', (gltf) => {
+        const root = gltf.scene;
+        root.traverse(ch => {
+          if (ch.isMesh) {
+            ch.material = MAT.mascotGold;
+            ch.castShadow = true;
+            ch.receiveShadow = true;
+          }
+        });
+        root.position.set(0, 0.06, 0);
+        masGrp.add(root);
+      }, undefined, (err) => {
+        console.warn('Mascot GLB load failed:', err);
+      });
+      gEntrance.add(masGrp);
+
+      // Foyer & Hairpin Corridor Glossy Black Marble Floor + Single-Sided Mirror Ceiling
+      addBox(gEntrance, 18.4, 0.16, 5.4, -4.4, ey - 0.08, midCZ, MAT.corridorFloor, 'Entrance_Corridor_Floor');
+      const corrCeil = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 5.4), MAT.mirrorCeil);
+      corrCeil.position.set(-4.4, ey + ecH, midCZ);
+      corrCeil.rotation.set(Math.PI / 2, 0, 0);
+      corrCeil.name = 'Entrance_MirrorCeiling'; corrCeil.userData.origMat = MAT.mirrorCeil;
+      gEntrance.add(corrCeil);
+
+      // Foyer Lights + Shrine Light
+      const foyerLight = new THREE.PointLight(0xdbeafe, 6.5, 11, 1.5);
+      foyerLight.position.set(-11.4, ey + 2.8, -16.6); gEntrance.add(foyerLight);
+      const shrineLight = new THREE.PointLight(0xf97316, 6.0, 7, 1.5);
+      shrineLight.position.set(0.8, ey + 2.0, -19.2); gEntrance.add(shrineLight);
+
+      // Foyer Front Wall: perforated starry dado below Main LED + stainless steel skirting
+      addBox(gEntrance, 0.22, ecH, 2.8, leftWallX, ey + ecH/2, -16.4, MAT.facadePanel, 'Foyer_FrontStarryWall');
+      addBox(gEntrance, 0.04, 0.95, 2.75, leftWallX - 0.12, ey + 0.475, -16.4, MAT.starryWall, 'Foyer_PerforatedDado');
+      addBox(gEntrance, 0.06, 0.10, 2.78, leftWallX - 0.13, ey + 0.05, -16.4, MAT.canopySilver);
+      addBox(gEntrance, 0.06, 1.88, 2.38, leftWallX - 0.13, ey + 1.92, -16.4, MAT.screen, 'Foyer_MainLED');
+      addBox(gEntrance, 0.22, 0.20, 2.15, foyerX + 0.20, ey + 2.66, -16.5, MAT.darkMetal, 'Foyer_AirCurtain');
+      addBox(gEntrance, 0.56, 0.78, 0.03, -13.15, ey + 1.55, -15.05, MAT.noticeWhite, 'Foyer_FireNotice');
+
+      // Sculptural 3D Fluted & Faceted Silver Reception Desk (前台, photos 186, 187, 190)
+      addBox(gEntrance, 2.30, 0.98, 0.56, -11.6, ey + 0.49, -15.36, MAT.darkMetal, 'Foyer_ReceptionDesk');
+      addBox(gEntrance, 2.38, 0.06, 0.64, -11.6, ey + 1.01, -15.36, MAT.tableTop, 'Foyer_ReceptionTop');
+      for (let fi = 0; fi < 13; fi++) {
+        addBox(gEntrance, 0.055, 0.94, 0.05, -12.68 + fi * 0.18, ey + 0.48, -15.65, MAT.canopySilver);
+      }
+      [-12.35, -11.85, -11.35, -10.85].forEach(bx => {
+        addBox(gEntrance, 0.34, 0.52, 0.08, bx, ey + 0.50, -15.68, MAT.canopySilver);
+      });
+      addBox(gEntrance, 0.22, 0.02, 0.18, -12.35, ey + 1.05, -15.48, MAT.noticeWhite);
+      addBox(gEntrance, 0.04, 0.24, 0.04, -12.35, ey + 1.16, -15.52, MAT.noticeWhite);
+      const tablet = addBox(gEntrance, 0.22, 0.28, 0.03, -12.35, ey + 1.30, -15.46, MAT.vjScreen, 'Foyer_CheckinTablet');
+      tablet.rotation.x = 0.28;
+      addBox(gEntrance, 2.60, 2.55, 0.08, -11.6, ey + 1.28, -15.05, MAT.facadePanel, 'Foyer_DeskBackPanel');
+      const deskValance = addBox(gEntrance, 2.50, 0.62, 0.06, -11.6, ey + 2.90, -15.16, MAT.darkMetal);
+      deskValance.rotation.x = 0.22;
+      addBox(gEntrance, 4.05, ecH, 0.18, -11.57, ey + ecH/2, -15.0, MAT.wallIn, 'Foyer_RightWall');
+
+      // Outer Far Wall (z = -20.4) spanning entire Foyer + Outbound Starry Lane (x = -13.6 -> +4.8)
+      addBox(gEntrance, 18.4, ecH, 0.18, -4.4, ey + ecH/2, cMinZ, MAT.starryWall, 'Corridor_OuterBackWall');
+      // Central Hairpin Partition Wall (z = -17.65, x = -9.55 -> +1.8) + Rounded End Column (FZ2A1747)
+      addBox(gEntrance, 11.35, ecH, 0.28, -3.875, ey + ecH/2, -17.65, MAT.starryWall, 'Corridor_CenterPartition');
+      addCyl(gEntrance, 0.16, 0.16, ecH, 14, 1.80, ey + ecH/2, -17.65, 0, 0, 0, MAT.steel, 'Corridor_PartitionRoundEnd');
+      // Inner Hall-Side Wall (z = -15.0) from x = -6.83 -> +4.8
+      addBox(gEntrance, 11.63, ecH, 0.20, -1.015, ey + ecH/2, cMaxZ, MAT.wallIn, 'Corridor_InnerHallWall');
+
+      // Tilted Upper Continuous LED Ribbon Screens along Outbound Starry Lane
+      const tiltRibbonOut = addBox(gEntrance, 13.8, 0.52, 0.06, -2.2, ey + 2.88, cMinZ + 0.24, MAT.screen, 'Corridor_TopLED_Outer');
+      tiltRibbonOut.rotation.x = 0.30;
+      const tiltRibbonMid = addBox(gEntrance, 11.2, 0.52, 0.06, -3.8, ey + 2.88, -17.88, MAT.screen, 'Corridor_TopLED_Inner');
+      tiltRibbonMid.rotation.x = -0.30;
+
+      // Silver-Grey Security Gate + Fire Box + Corner Rémy Martin Stanchion Display (photos 188, 189)
+      addBox(gEntrance, 0.55, 2.25, 0.12, -8.6, ey + 1.125, -19.65, MAT.canopySilver, 'SecurityGate_PostL');
+      addBox(gEntrance, 0.55, 2.25, 0.12, -8.6, ey + 1.125, -18.45, MAT.canopySilver, 'SecurityGate_PostR');
+      addBox(gEntrance, 0.58, 0.28, 1.32, -8.6, ey + 2.32, -19.05, MAT.canopySilver, 'SecurityGate_Header');
+      addBox(gEntrance, 0.04, 0.24, 1.24, -8.90, ey + 2.32, -19.05, MAT.securitySign, 'SecurityGate_Display');
+      addBox(gEntrance, 0.34, 0.62, 0.26, -9.05, ey + 0.31, -20.12, MAT.fireBoxRed, 'Security_FireBox');
+
+      // Corner Rémy Martin Display removed for 2026 Christmas C-Spot Tree & Reindeer Installation
+      // Load full 3D Christmas Decor GLB (Draco compressed from iN_CLUB_MainHall_XMAS.blend)
+      const xmasDraco = new DRACOLoader();
+      xmasDraco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/draco/');
+      const xmasLoader = new GLTFLoader();
+      xmasLoader.setDRACOLoader(xmasDraco);
+      xmasLoader.load('./assets/xmas_decor.glb', (gltf) => {
+        const xmasRoot = gltf.scene;
+        xmasRoot.name = 'XMAS_2026_Decor_Group';
+        xmasRoot.traverse(ch => {
+          if (ch.isMesh) {
+            ch.castShadow = false;
+            ch.receiveShadow = true;
+            if (ch.material && ch.material.emissiveIntensity !== undefined && ch.material.emissiveIntensity > 2.0) {
+              ch.material.toneMapped = false;
+            }
+          }
+        });
+        rootModel.add(xmasRoot);
+        console.log('[iN XMAS 3D] Loaded xmas_decor.glb successfully.');
+      }, undefined, (err) => console.warn('XMAS GLB load failed:', err));
+
+      // Warm Christmas Festive Point Lights across Corner, Corridor, End Arch & Stage Wings
+      [
+        [-12.3, ey + 1.8, -19.2, 0xffb84d, 5.5, 9],
+        [-3.5,  ey + 2.3, -19.0, 0xffaa44, 4.5, 11],
+        [ 3.6,  ey + 1.8, -18.8, 0xffb84d, 5.5, 9],
+        [-3.45, 2.35,      -8.8, 0xffb84d, 6.5, 10],
+        [ 3.65, 2.35,      -8.8, 0xffb84d, 6.5, 10],
+      ].forEach(([lx, ly, lz, lcol, lint, ldist]) => {
+        const pl = new THREE.PointLight(lcol, lint, ldist, 1.5);
+        pl.position.set(lx, ly, lz);
+        gEntrance.add(pl);
+      });
+
+      // Return Corridor Safety Posters (turn wall & partition wall, photo 191)
+      addBox(gEntrance, 0.04, 0.82, 0.60, leftWallX + 0.145, ey + 1.55, -16.25, MAT.canopySilver);
+      addBox(gEntrance, 0.045, 0.72, 0.50, leftWallX + 0.15, ey + 1.55, -16.25, MAT.safetyPoster, 'Corridor_SafetyPoster');
+      [-8.40, -7.20].forEach(pxp => {
+        addBox(gEntrance, 0.60, 0.82, 0.04, pxp, ey + 1.55, -17.50, MAT.canopySilver);
+        addBox(gEntrance, 0.50, 0.72, 0.045, pxp, ey + 1.55, -17.495, MAT.safetyPoster);
+      });
+
+      // Guan Gong Shrine Alcove (关公台)
+      const shGrp = new THREE.Group(); shGrp.name = 'Corridor_GuanGong_Shrine';
+      shGrp.position.set(0.8, ey, -20.12);
+      addBox(shGrp, 1.35, 0.92, 0.46, 0, 0.46, 0, MAT.shrineWood);
+      addBox(shGrp, 1.38, 1.45, 0.42, 0, 1.65, -0.02, MAT.shrineWood);
+      addBox(shGrp, 1.05, 1.05, 0.08, 0, 1.62, 0.18, MAT.shrineGlow);
+      addBox(shGrp, 1.50, 0.16, 0.56, 0, 2.42, 0.04, MAT.shrineWood);
+      addCyl(shGrp, 0.12, 0.10, 0.24, 10, 0, 1.04, 0.14, 0, 0, 0, MAT.mascotGold);
+      [-0.85, 0.85].forEach(sx => {
+        addCyl(shGrp, 0.03, 0.03, 0.88, 8, sx, 0.44, 0.58, 0, 0, 0, MAT.darkMetal);
+        addCyl(shGrp, 0.14, 0.14, 0.03, 10, sx, 0.015, 0.58, 0, 0, 0, MAT.darkMetal);
+      });
+      addBox(shGrp, 1.70, 0.03, 0.03, 0, 0.80, 0.58, MAT.fireBoxRed);
+      gEntrance.add(shGrp);
+
+      // Corridor End Wall (x = +4.8) with Feature LED Screen & Fire Exit Double Doors
+      addBox(gEntrance, 0.22, ecH, 5.6, 4.8, ey + ecH/2, midCZ, MAT.wallIn, 'Corridor_EndWall');
+      addBox(gEntrance, 0.08, 1.55, 2.25, 4.66, ey + 1.55, -19.05, MAT.screen, 'Corridor_EndWall_LED');
+      addBox(gEntrance, 0.08, 2.35, 1.65, 4.66, ey + 1.175, -16.25, MAT.darkMetal, 'Corridor_FireExitDoors');
+      addBox(gEntrance, 0.04, 2.35, 0.04, 4.63, ey + 1.175, -16.25, MAT.steel);
+      addBox(gEntrance, 0.04, 0.16, 0.52, 4.65, ey + 2.52, -16.25, MAT.exitGreen, 'Corridor_FireExitSign');
+
+      // Green Embedded Floor Direction Arrows
+      [-11.5, -5.2, -1.2, 2.6].forEach(ax => addBox(gEntrance, 0.22, 0.015, 0.22, ax, ey + 0.008, -19.05, MAT.exitGreen));
+      [-5.2, -1.2, 2.6, -8.2].forEach(ax => addBox(gEntrance, 0.22, 0.015, 0.22, ax, ey + 0.008, -16.00, MAT.exitGreen));
+
+      // Deep Glossy Black-Titanium Semicircular Curved Archway Tunnel at z = -15.0 (photos 191~193)
+      const archPortalGrp = new THREE.Group(); archPortalGrp.name = 'Corridor_CurvedBlackTitaniumArchway';
+      archPortalGrp.position.set(-8.19, ey, -15.0);
+      const aR = 0.98, aLeg = 1.85, aDepth = 0.88;
+      const archWallShape = new THREE.Shape();
+      archWallShape.moveTo(-1.36, 0);
+      archWallShape.lineTo(-aR, 0);
+      archWallShape.lineTo(-aR, aLeg);
+      archWallShape.absarc(0, aLeg, aR, Math.PI, 0, true);
+      archWallShape.lineTo(aR, 0);
+      archWallShape.lineTo(1.36, 0);
+      archWallShape.lineTo(1.36, ecH);
+      archWallShape.lineTo(-1.36, ecH);
+      archWallShape.closePath();
+      const archWallGeo = new THREE.ExtrudeGeometry(archWallShape, { depth: aDepth, bevelEnabled: false });
+      archWallGeo.translate(0, 0, -aDepth / 2);
+      regMesh(new THREE.Mesh(archWallGeo, MAT.wallIn), MAT.wallIn, archPortalGrp, 'Arch_SpandrelWall');
+
+      const archSleeveShape = new THREE.Shape();
+      archSleeveShape.moveTo(-aR, 0);
+      archSleeveShape.lineTo(-aR, aLeg);
+      archSleeveShape.absarc(0, aLeg, aR, Math.PI, 0, true);
+      archSleeveShape.lineTo(aR, 0);
+      archSleeveShape.lineTo(aR + 0.06, 0);
+      archSleeveShape.lineTo(aR + 0.06, aLeg);
+      archSleeveShape.absarc(0, aLeg, aR + 0.06, 0, Math.PI, false);
+      archSleeveShape.lineTo(-aR - 0.06, 0);
+      archSleeveShape.closePath();
+      const archSleeveGeo = new THREE.ExtrudeGeometry(archSleeveShape, { depth: aDepth + 0.04, bevelEnabled: false });
+      archSleeveGeo.translate(0, 0, -(aDepth + 0.04) / 2);
+      regMesh(new THREE.Mesh(archSleeveGeo, MAT.blackTitanium), MAT.blackTitanium, archPortalGrp, 'Arch_BlackTitaniumTunnel');
+
+      addBox(archPortalGrp, 0.44, 0.16, 0.05, 0, 3.12, aDepth / 2 + 0.03, MAT.exitGreen, 'Arch_Top_EXIT');
+      addBox(archPortalGrp, 0.05, 0.16, 0.34, -1.25, 0.52, 0.75, MAT.exitGreen, 'Arch_Low_EXIT');
+      gEntrance.add(archPortalGrp);
+
+      addLabel('大门 · 机甲雕塑', foyerX - 0.4, ey + 3.7, -16.5, '#92400e', '#fef3c7', 0.9);
+      addLabel('前台', -11.6, ey + 2.1, -15.3, '#1e293b', '#f8fafc', 0.8);
+      addLabel('安检门', -8.6, ey + 2.9, -19.05, '#334155', '#fef08a', 0.85);
+      addLabel('关公台', 0.8, ey + 2.9, -19.8, '#7c2d12', '#fed7aa', 0.85);
+      addLabel('走廊LED屏', 4.3, ey + 2.9, -19.05, '#0f766e', '#f8fafc', 0.85);
+      addLabel('消防门', 4.3, ey + 2.9, -16.25, '#166534', '#dcfce7', 0.85);
+    }
+
+    // Assign world planar UV1 to baked floor/walkway/deck surfaces matching Blender Bake_Floor_Canopy
+    const BAKE_MIN_X = -19.0, BAKE_MAX_X = 11.2, BAKE_MIN_Z = -21.8, BAKE_MAX_Z = 10.6;
+    const FLOOR_BAKE_MATS = [MAT.floor, MAT.walkway, MAT.corridorFloor, MAT.stageDeck, MAT.spring, MAT.cobbleStreet];
+    const FLOOR_BAKE_SET = new Set(FLOOR_BAKE_MATS);
+    function assignWorldPlanarUV1(mesh) {
+      if (!mesh || !mesh.geometry || !mesh.geometry.attributes.position) return;
+      mesh.updateMatrixWorld(true);
+      const pos = mesh.geometry.attributes.position;
+      const uv1 = new Float32Array(pos.count * 2);
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        uv1[i * 2]     = THREE.MathUtils.clamp((v.x - BAKE_MIN_X) / (BAKE_MAX_X - BAKE_MIN_X), 0.002, 0.998);
+        uv1[i * 2 + 1] = THREE.MathUtils.clamp((v.z - BAKE_MIN_Z) / (BAKE_MAX_Z - BAKE_MIN_Z), 0.002, 0.998);
+      }
+      mesh.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+    }
+    rootModel.traverse(obj => {
+      if (obj.isMesh && FLOOR_BAKE_SET.has(obj.material)) assignWorldPlanarUV1(obj);
+    });
+
+    // ==================== 12 比例参考小人 ====================
+    const gHumans = new THREE.Group(); gHumans.name = '12_Scale_Humans_175cm'; gHumans.visible = false; rootModel.add(gHumans);
+    function addHuman(x, y, z, label) {
+      const grp = new THREE.Group(); grp.name = label;
+      addCyl(grp, 0.18, 0.20, 1.38, 12, x, y + 0.69, z, 0, 0, 0, MAT.human);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), MAT.human);
+      head.position.set(x, y + 1.56, z); regMesh(head, MAT.human, grp);
+      gHumans.add(grp);
+    }
+    addHuman(0.15, 0, -2.0, 'Human_CenterAisle');
+    addHuman(-2.2, 0.82, -2.0, 'Human_On_Catwalk');
+    addHuman(0, 0.95, -9.3, 'Human_DJ');
+
+    // ==================== VOLUMETRIC DMX LIGHT SHOW ENGINE ====================
+    const gLightShow = new THREE.Group();
+    gLightShow.name = 'LightShow_Volumetric_FX';
+    scene.add(gLightShow);
+
+    const beamGeo = new THREE.ConeGeometry(1.0, 1.0, 18, 1, true);
+    beamGeo.translate(0, -0.5, 0);
+
+    function createBeamMaterial(colorHex, opacity = 0.28, softness = 1.6) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uColor:    { value: new THREE.Color(colorHex) },
+          uOpacity:  { value: opacity },
+          uSoftness: { value: softness }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormal = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          uniform float uSoftness;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          void main() {
+            float lenFade = pow(clamp(vUv.y, 0.0, 1.0), 1.35) * smoothstep(0.0, 0.10, 1.0 - vUv.y);
+            float rim = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), uSoftness);
+            float alpha = uOpacity * lenFade * rim;
+            gl_FragColor = vec4(uColor * (1.0 + 0.35 * vUv.y), alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+    }
+
+    const beamMatPrimary   = createBeamMaterial('#f59e0b', 0.30, 3.2);
+    const beamMatSecondary = createBeamMaterial('#fde047', 0.26, 3.2);
+
+    const beamsCenter = new THREE.Group(); gLightShow.add(beamsCenter);
+    const beamsBoxes  = new THREE.Group(); gLightShow.add(beamsBoxes);
+    const beamsSide   = new THREE.Group(); gLightShow.add(beamsSide);
+    const beamsStage  = new THREE.Group(); gLightShow.add(beamsStage);
+    const floorPools  = new THREE.Group(); gLightShow.add(floorPools);
+
+    const animBeams = [];
+    function spawnBeam(parent, x, y, z, rx, rz, rad, len, isSecondary, ampX, ampZ, phase) {
+      const m = new THREE.Mesh(beamGeo, isSecondary ? beamMatSecondary : beamMatPrimary);
+      m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.scale.set(rad * 0.65, len, rad * 0.65);
+      m.frustumCulled = false; parent.add(m);
+      animBeams.push({ mesh: m, baseRx: rx, baseRz: rz, phase, ampX, ampZ, baseLen: len, baseRad: rad });
+      return m;
+    }
+
+    for (let z = -6.8; z <= 6.81; z += 0.96) {
+      const p = z * 0.4;
+      spawnBeam(beamsCenter, -0.32, -0.68, z, 0.0, -0.06, 0.42, 8.2, false, 0.18, 0.22, p);
+      spawnBeam(beamsCenter,  0.32, -0.68, z, 0.0,  0.06, 0.42, 8.2, false, 0.18, 0.22, p + 0.5);
+      if (Math.abs(Math.round(z / 0.96)) % 2 === 0) {
+        spawnBeam(beamsCenter, -0.32, 0.68, z, Math.PI,  0.18, 0.35, 3.2, true, 0.12, 0.15, p);
+        spawnBeam(beamsCenter,  0.32, 0.68, z, Math.PI, -0.18, 0.35, 3.2, true, 0.12, 0.15, p);
+      }
+    }
+
+    const boxBeamParents = [];
+    kineticBoxes.forEach((kb, bIdx) => {
+      const grp = new THREE.Group();
+      grp.position.copy(kb.grp.position); grp.rotation.copy(kb.grp.rotation);
+      beamsBoxes.add(grp); boxBeamParents.push({ grp, kb });
+      [-1.25, 0, 1.25].forEach((ix, xi) => {
+        [-1.15, 1.15].forEach((iz, zi) => {
+          const ph = bIdx * 0.7 + xi * 0.4 + zi * 0.9;
+          const rz = -kb.side * (0.10 + xi * 0.05);
+          spawnBeam(grp, ix, -0.92, iz, 0.05 * (zi ? -1 : 1), rz, 0.52, 8.8, (xi === 1), 0.22, 0.26, ph);
+        });
+      });
+    });
+
+    const sideBeamParents = [];
+    sideTrussGrps.forEach((st) => {
+      const grp = new THREE.Group(); grp.position.copy(st.grp.position);
+      beamsSide.add(grp); sideBeamParents.push({ grp, st });
+      for (let z = -7.7; z <= 7.71; z += 1.28) {
+        const ph = z * 0.35;
+        spawnBeam(grp, 0, -0.60, z, 0, -st.side * 1.05, 0.44, 15.5, true, 0.06, 0.16, ph);
+        spawnBeam(grp, 0,  0.60, z, 0, -st.side * 1.38, 0.36, 14.5, false, 0.06, 0.14, ph + 1.0);
+      }
+    });
+
+    for (let x = -4.2; x <= 4.21; x += 1.05) {
+      spawnBeam(beamsStage, stageItem.x + x, 6.95, ledZ + 0.5, -0.42, -x * 0.07, 0.55, 13.5, false, 0.24, 0.18, x * 0.5);
+    }
+    [-1, 1].forEach(side => {
+      for (let row = 0; row < 3; row++) {
+        const wy = 3.62 + row * 1.1;
+        for (let col = 0; col < 4; col++) {
+          const wx = side < 0 ? -(6.95 + col * 0.65) : (6.5 + col * 0.90);
+          const wz = side < 0 ? (ledZ + 0.35) : (ledZ + 0.40);
+          spawnBeam(beamsStage, wx, wy, wz, -(1.20 - row * 0.10), -side * 0.20, 0.42, 14.5, true, 0.14, 0.20, row + col * 0.4);
+        }
+      }
+    });
+
+    const poolMat = new THREE.MeshBasicMaterial({ map: goboPoolTex, color: 0xf59e0b, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
+    const poolGeo = new THREE.PlaneGeometry(1.75, 1.75);
+    const poolMeshes = [];
+    for (let z = -5.5; z <= 3.0; z += 2.0) {
+      const pm = new THREE.Mesh(poolGeo, poolMat);
+      pm.rotation.x = -Math.PI / 2; pm.position.set(0.15, 0.025, z);
+      floorPools.add(pm); poolMeshes.push(pm);
+    }
+    [-8.0, 8.1].forEach(px => {
+      for (let z = -4.5; z <= 2.5; z += 2.3) {
+        const pm = new THREE.Mesh(poolGeo, poolMat);
+        pm.rotation.x = -Math.PI / 2; pm.position.set(px, SIDE_STEP_H + 0.02, z);
+        pm.scale.setScalar(0.85); floorPools.add(pm); poolMeshes.push(pm);
+      }
+    });
+
+    // Hide table labels by default so guests enjoy a clean view (toggle via top-right button)
+    gLabels.visible = false;
+    loadingEl.classList.add('hide');
+    setTimeout(() => { loadingEl.style.display = 'none'; }, 400);
+    setTimeout(() => { guideToast.classList.add('fade'); }, 5200);
+
+    // ==================== CURATED MOOD PRESETS ====================
+    const MOODS = [
+      { key: 'golden', label: '✨ 黄金开场', c1: '#f59e0b', c2: '#fde047', tex: inclubLedTex, haze: 0.48, bg: 0x06080e, hemi: 0.22, bpm: 112 },
+      { key: 'red',    label: '🍷 实拍暗红', c1: '#ef4444', c2: '#fb923c', tex: redLedTex,   haze: 0.34, bg: 0x070509, hemi: 0.20, bpm: 92  },
+      { key: 'blue',   label: '❄️ 冰蓝风暴', c1: '#38bdf8', c2: '#a5f3fc', tex: blueLedTex,  haze: 0.52, bg: 0x040812, hemi: 0.21, bpm: 120 }
+    ];
+    let moodIdx = 0;
+    let currentHaze = MOODS[0].haze;
+    let currentBpm  = MOODS[0].bpm;
+
+    const btnMood = document.getElementById('btn-mood');
+    const btnTags = document.getElementById('btn-tags');
+
+    function applyMood(idx) {
+      moodIdx = ((idx % MOODS.length) + MOODS.length) % MOODS.length;
+      const m = MOODS[moodIdx];
+      const c1 = new THREE.Color(m.c1);
+      const c2 = new THREE.Color(m.c2);
+      currentHaze = m.haze;
+      currentBpm = m.bpm;
+
+      scene.background.setHex(m.bg);
+      hemiLight.intensity = m.hemi;
+      beamMatPrimary.uniforms.uColor.value.copy(c1);
+      beamMatSecondary.uniforms.uColor.value.copy(c2);
+      beamMatPrimary.uniforms.uOpacity.value = 0.26 * currentHaze;
+      beamMatSecondary.uniforms.uOpacity.value = 0.22 * currentHaze;
+      MAT.lens.color.copy(c1); MAT.lens.emissive.copy(c1);
+      MAT.boothStrip.color.copy(c1); MAT.boothStrip.emissive.copy(c1);
+      poolMat.color.copy(c1);
+      poolMat.opacity = 0.40 * Math.min(1, currentHaze * 1.2);
+      spotA.color.copy(c1); hallWashL.color.copy(c1); bossWash.color.copy(c1);
+      spotB.color.copy(c2); hallWashR.color.copy(c2); stageBounceLight.color.copy(c1);
+
+      MAT.screen.map = m.tex;
+      MAT.screen.emissiveMap = m.tex;
+      MAT.screen.needsUpdate = true;
+      const lmInt = (m.key === 'golden') ? 0.60 : 0.42;
+      FLOOR_BAKE_MATS.forEach(mt => {
+        mt.lightMapIntensity = (mt === MAT.cobbleStreet) ? Math.min(1.05, lmInt * 0.72) : lmInt;
+      });
+      btnMood.textContent = m.label;
+    }
+    applyMood(0);
+
+    btnMood.onclick = () => applyMood(moodIdx + 1);
+    btnTags.onclick = () => {
+      gLabels.visible = !gLabels.visible;
+      btnTags.classList.toggle('active', gLabels.visible);
+    };
+
+    // ==================== HUMAN EYE-HEIGHT FIRST-PERSON WALK ENGINE (ENTRANCE -> CORRIDOR -> HALL) ====================
+    const EYE_HEIGHT = 1.66;
+
+    function isWalkable(x, z) {
+      // Main Hall
+      if (x >= leftWallX + 0.45 && x <= rightWallX - 0.45 && z >= -10.85 && z <= rearWallZ - 0.55) return true;
+      // A BAR Corridor connecting Main Hall to Curved Archway + Fire Exit Door landing
+      if (x >= -8.40 && x <= -7.02 && z >= -15.25 && z <= -10.75) return true;
+      if (x >= -10.45 && x <= -9.10 && z >= -10.20 && z <= -8.00) return true;
+      // Curved Archway threshold
+      if (x >= -9.10 && x <= -7.28 && z >= -15.44 && z <= -14.56) return true;
+      // Return Corridor (behind hall, heading -X to Archway)
+      if (x >= -9.25 && x <= 4.45 && z >= -17.30 && z <= -15.25) return true;
+      // Corridor U-Turn End Zone (around central partition rounded end at x=1.8)
+      if (x >= 2.15 && x <= 4.45 && z >= -20.05 && z <= -15.25) return true;
+      // Outbound Starry Lane (from Foyer past Security Gate & Guan Gong Shrine to End LED)
+      if (x >= -9.90 && x <= 4.45 && z >= -20.05 && z <= -18.00) return true;
+      // Foyer Interior (x=-13.6..-9.85, front desk at z=-15.3)
+      if (x >= -13.55 && x <= -9.85 && z >= -20.05 && z <= -15.70) return true;
+      // Street Entrance Doorway & Stairs
+      if (x >= -16.40 && x <= -13.10 && z >= -17.55 && z <= -15.45) return true;
+      // Exterior Street Apron (avoiding mascot pedestal at -14.3, -18.55)
+      if (x >= -16.50 && x <= -14.55 && z >= -20.10 && z <= -14.60) return true;
+      return false;
+    }
+
+    function getFloorHeightAt(x, z) {
+      // Exterior street & entrance stairs (0 -> 0.34)
+      if (x <= -14.40) return 0.00;
+      if (x > -14.40 && x < -13.60 && z < -14.5) return ((x - (-14.40)) / 0.80) * 0.34;
+      // Foyer + Starry Corridor + Archway + A BAR Corridor
+      if (z <= -13.80) return 0.34;
+      // Main Hall tiers & walkways
+      if (z >= 7.60 && z <= rearWallZ && x > -7.1 && x < 6.8) return 1.70;
+      if (z >= 4.95 && z < 7.60 && x > -7.1 && x < 9.5) return 1.00;
+      if (z >= 2.85 && z < 4.95 && x > -7.0 && x < 7.1) return 0.30;
+      if ((Math.abs(x + 2.2) < 0.38 || Math.abs(x - 2.5) < 0.38) && z > -5.7 && z < 1.3) return 0.82;
+      if (Math.abs(x - 0.15) < 4.2 && Math.abs(z + 9.1) < 1.7) return 0.95;
+      if (Math.abs(x - 0.1) < 1.85 && Math.abs(z + 6.6) < 0.85) return 0.20;
+      if (x < -6.78 && z > -14.0 && z <= rearWallZ) return 0.34;
+      if (x > 7.05 && z > -10.2 && z < 3.8) return 0.34;
+      return 0.00;
+    }
+
+    function getZoneLabelAt(x, z) {
+      if (x <= -13.6) return '大门门头';
+      if (x < -9.55 && z < -14.5) return '前厅接待台';
+      if (x >= -9.55 && x < -7.2 && z <= -17.8) return '安检门';
+      if (Math.abs(x - 0.8) < 2.2 && z <= -17.8) return '关公台';
+      if (z <= -15.0) return '满天星长廊';
+      if (x < -6.8 && z > -15.0 && z <= -11.0) return 'A BAR 吧台';
+      if (z >= 4.95 && z < 10.4 && x > -7.2 && x < 9.6) return 'BOSS尊享区';
+      if (z >= 2.75 && z < 4.95 && x > -7.0 && x < 7.1) return '3区弧形卡座';
+      if ((Math.abs(x + 2.2) < 0.45 || Math.abs(x - 2.5) < 0.45) && z > -5.8 && z < 1.4) return '马道视角';
+      if (Math.abs(x - 0.1) < 2.0 && Math.abs(z + 6.6) < 1.1) return '弹簧舞池';
+      if (Math.abs(x - 0.15) < 4.4 && Math.abs(z + 9.1) < 1.9) return '主舞台 DJ 台';
+      if (x < -7.0 || x > 7.2) return '散台与走道区';
+      if (Math.abs(x - 0.15) < 1.0 && z > -5.5 && z < 2.6) return '大厅中轴';
+      return '0/1/2区卡座';
+    }
+
+    const player = {
+      x: 0.15, z: 2.35,
+      floorY: 0.0,
+      yaw: 0.0, pitch: 0.02,
+      targetYaw: 0.0, targetPitch: 0.02,
+      walkTarget: null,
+      stepImpulseFwd: 0,
+      stepImpulseSide: 0,
+      bobPhase: 0
+    };
+    player.floorY = getFloorHeightAt(player.x, player.z);
+    camera.position.set(player.x, player.floorY + EYE_HEIGHT, player.z);
+
+    const ringGeo = new THREE.RingGeometry(0.18, 0.28, 28);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.0, depthWrite: false });
+    const tapRing = new THREE.Mesh(ringGeo, ringMat);
+    tapRing.rotation.x = -Math.PI / 2;
+    scene.add(tapRing);
+
+    const WARPS = {
+      door:     { x: -16.0, z: -16.5,  yaw: -Math.PI/2, pitch: 0.06 },
+      corridor: { x: -7.2,  z: -19.05, yaw: -Math.PI/2, pitch: 0.02 },
+      abar:     { x: -7.35, z: -9.4,   yaw: 0.25,       pitch: 0.02 },
+      entrance: { x: 0.15,  z: 2.35,   yaw: 0.00,       pitch: 0.04 },
+      dance:    { x: 0.15,  z: -6.4,   yaw: 0.00,       pitch: 0.08 },
+      booth302: { x: -1.1,  z: 2.05,   yaw: -2.85,      pitch: -0.06 },
+      boss:     { x: -0.3,  z: 5.30,   yaw: 0.00,       pitch: -0.02 },
+      catwalk:  { x: -2.2,  z: -1.8,   yaw: 0.00,       pitch: 0.02 },
+      stage:    { x: 0.15,  z: -8.1,   yaw: 3.14,       pitch: -0.04 }
+    };
+
+    const warpBtns = document.querySelectorAll('[data-warp]');
+    function warpTo(key) {
+      const w = WARPS[key];
+      if (!w) return;
+      player.x = w.x; player.z = w.z;
+      player.yaw = w.yaw; player.targetYaw = w.yaw;
+      player.pitch = w.pitch; player.targetPitch = w.pitch;
+      player.floorY = getFloorHeightAt(player.x, player.z);
+      player.walkTarget = null;
+      ringMat.opacity = 0;
+      warpBtns.forEach(b => b.classList.toggle('active', b.dataset.warp === key));
+    }
+    warpBtns.forEach(b => { b.onclick = () => warpTo(b.dataset.warp); });
+
+    // Natural Touch / Mouse Drag 360 Look (scene follows finger) + Tap-Floor-to-Walk
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const walkPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hitPt = new THREE.Vector3();
+
+    let dragActive = false, dragId = null, startX = 0, startY = 0, lastX = 0, lastY = 0, movedDist = 0;
+    const dom = renderer.domElement;
+
+    dom.addEventListener('pointerdown', (e) => {
+      if (dragActive) return;
+      dragActive = true; dragId = e.pointerId;
+      startX = lastX = e.clientX; startY = lastY = e.clientY;
+      movedDist = 0;
+      guideToast.classList.add('fade');
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragActive || e.pointerId !== dragId) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      movedDist += Math.hypot(dx, dy);
+      player.targetYaw   += dx * 0.0046;
+      player.targetPitch += dy * 0.0038;
+      player.targetPitch = Math.max(-0.85, Math.min(1.05, player.targetPitch));
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!dragActive || e.pointerId !== dragId) return;
+      dragActive = false; dragId = null;
+      if (movedDist < 10) {
+        ndc.x = (e.clientX / window.innerWidth) * 2 - 1;
+        ndc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(ndc, camera);
+        walkPlane.constant = -player.floorY;
+        if (raycaster.ray.intersectPlane(walkPlane, hitPt)) {
+          if (isWalkable(hitPt.x, hitPt.z) && Math.hypot(hitPt.x - player.x, hitPt.z - player.z) < 16) {
+            player.walkTarget = { x: hitPt.x, z: hitPt.z };
+            const ty = getFloorHeightAt(hitPt.x, hitPt.z);
+            tapRing.position.set(hitPt.x, ty + 0.03, hitPt.z);
+            ringMat.opacity = 0.95;
+          }
+        }
+      }
+    });
+    window.addEventListener('pointercancel', () => { dragActive = false; dragId = null; });
+
+    // Hold-to-Walk + Quick-Tap-Step D-Pad
+    const holdState = { fwd: false, bwd: false, left: false, right: false };
+    function bindWalkBtn(id, dirKey, fwdStep, sideStep) {
+      const el = document.getElementById(id);
+      let downAt = 0;
+      const startHold = (e) => {
+        e.preventDefault();
+        guideToast.classList.add('fade');
+        holdState[dirKey] = true;
+        downAt = performance.now();
+        player.walkTarget = null;
+        el.classList.add('pressed');
+      };
+      const endHold = (e) => {
+        if (!holdState[dirKey]) return;
+        e.preventDefault();
+        holdState[dirKey] = false;
+        el.classList.remove('pressed');
+        if (performance.now() - downAt < 220) {
+          player.stepImpulseFwd += fwdStep;
+          player.stepImpulseSide += sideStep;
+        }
+      };
+      el.addEventListener('pointerdown', startHold);
+      el.addEventListener('pointerup', endHold);
+      el.addEventListener('pointerleave', endHold);
+      el.addEventListener('pointercancel', endHold);
+    }
+    bindWalkBtn('btn-fwd',   'fwd',   0.95,  0.00);
+    bindWalkBtn('btn-bwd',   'bwd',  -0.95,  0.00);
+    bindWalkBtn('btn-left',  'left',  0.00, -0.75);
+    bindWalkBtn('btn-right', 'right', 0.00,  0.75);
+
+    const keys = {};
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup',   e => { keys[e.code] = false; });
+
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      elapsed += dt;
+
+      const beatFreq = (currentBpm / 60) * Math.PI;
+      const t = currentBpm > 0 ? elapsed * beatFreq * 0.5 : 0;
+      kineticBoxes.forEach(kb => {
+        kb.grp.position.y = kb.baseY + Math.sin(t * 0.8 + kb.idx * 0.9) * 0.42;
+      });
+      beamsCenter.position.copy(gCenterTruss.position);
+      boxBeamParents.forEach(({ grp, kb }) => { grp.position.copy(kb.grp.position); grp.rotation.copy(kb.grp.rotation); });
+      sideBeamParents.forEach(({ grp, st }) => grp.position.copy(st.grp.position));
+      for (let i = 0; i < animBeams.length; i++) {
+        const b = animBeams[i];
+        b.mesh.rotation.x = b.baseRx + Math.sin(t + b.phase) * b.ampX;
+        b.mesh.rotation.z = b.baseRz + Math.cos(t * 0.85 + b.phase) * b.ampZ;
+      }
+      for (let i = 0; i < poolMeshes.length; i++) {
+        poolMeshes[i].rotation.z = elapsed * 0.35 * (i % 2 === 0 ? 1 : -1);
+      }
+
+      const lookAlpha = Math.min(1, dt * 16);
+      player.yaw   += (player.targetYaw   - player.yaw)   * lookAlpha;
+      player.pitch += (player.targetPitch - player.pitch) * lookAlpha;
+
+      const fwdX = -Math.sin(player.yaw), fwdZ = -Math.cos(player.yaw);
+      const rgtX =  Math.cos(player.yaw), rgtZ = -Math.sin(player.yaw);
+
+      let moveFwd = (holdState.fwd || keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (holdState.bwd || keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+      let moveSide = (holdState.right || keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (holdState.left || keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+
+      let dx = 0, dz = 0;
+      const walkSpeed = 3.2;
+      if (moveFwd !== 0 || moveSide !== 0) {
+        player.walkTarget = null;
+        const len = Math.hypot(moveFwd, moveSide);
+        const nf = (moveFwd / len) * walkSpeed * dt;
+        const ns = (moveSide / len) * walkSpeed * dt;
+        dx += fwdX * nf + rgtX * ns;
+        dz += fwdZ * nf + rgtZ * ns;
+      }
+
+      if (Math.abs(player.stepImpulseFwd) > 0.01 || Math.abs(player.stepImpulseSide) > 0.01) {
+        const stepDecay = Math.min(1, dt * 7);
+        const df = player.stepImpulseFwd * stepDecay;
+        const ds = player.stepImpulseSide * stepDecay;
+        player.stepImpulseFwd  -= df;
+        player.stepImpulseSide -= ds;
+        dx += fwdX * df + rgtX * ds;
+        dz += fwdZ * df + rgtZ * ds;
+      }
+
+      if (player.walkTarget) {
+        const wx = player.walkTarget.x - player.x;
+        const wz = player.walkTarget.z - player.z;
+        const dist = Math.hypot(wx, wz);
+        if (dist < 0.08) {
+          player.walkTarget = null;
+        } else {
+          const step = Math.min(dist, walkSpeed * dt);
+          dx += (wx / dist) * step;
+          dz += (wz / dist) * step;
+        }
+      }
+
+      let actualMoved = 0;
+      if (Math.hypot(dx, dz) > 0.0005) {
+        const nx = player.x + dx, nz = player.z + dz;
+        if (isWalkable(nx, nz)) {
+          actualMoved = Math.hypot(dx, dz);
+          player.x = nx; player.z = nz;
+        } else if (isWalkable(nx, player.z)) {
+          actualMoved = Math.abs(dx);
+          player.x = nx;
+        } else if (isWalkable(player.x, nz)) {
+          actualMoved = Math.abs(dz);
+          player.z = nz;
+        } else {
+          player.walkTarget = null;
+        }
+        player.bobPhase += actualMoved * 2.8;
+      }
+
+      if (ringMat.opacity > 0.01) {
+        ringMat.opacity = Math.max(0, ringMat.opacity - dt * 0.9);
+        const s = 1 + (1 - ringMat.opacity) * 0.45;
+        tapRing.scale.set(s, s, 1);
+      }
+
+      const targetFloorY = getFloorHeightAt(player.x, player.z);
+      player.floorY += (targetFloorY - player.floorY) * Math.min(1, dt * 8);
+      const bobY = actualMoved > 0.002 ? Math.sin(player.bobPhase) * 0.024 : 0;
+
+      camera.position.set(player.x, player.floorY + EYE_HEIGHT + bobY, player.z);
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      zonePill.textContent = getZoneLabelAt(player.x, player.z);
+      composer.render();
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.fov = getMobileFov();
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
